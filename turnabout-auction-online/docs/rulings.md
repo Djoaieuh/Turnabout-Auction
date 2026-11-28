@@ -13,6 +13,7 @@ Where Joe didn't comment, he accepted the suggested reading.
   3. Sell value changes (flat bonuses and penalties).
   4. Final sell value changes (multipliers).
 - Balancing Stones' swap happens before Serpent Locket's base value change.
+- Destroy effects in the same sale: Obsidian Dagger first, then Ceremonial Torch, then Obsidian Skull, then Altar of Ra.
 
 ## Cards
 
@@ -39,7 +40,35 @@ Where Joe didn't comment, he accepted the suggested reading.
 | Lens of Ra | Your own other sold artefacts lose 10 too; the attached card gains your total loss. Other players gain 10 gold per artefact they sold (Pile of Doubloons = 4). |
 | Serpent's Eye | The 500 cap is on your own sale's total; gold from other players' cards (Lens, Altar, Spear) doesn't count toward it. |
 | Katana Stand | Gives nothing if empty. |
+| Ankh | Its base value can't be changed either: Serpent Locket and Balancing Stones leave it at 80 (and the Locket's other artefact gets nothing). |
 | Commander's War Fan | "7 or more" includes the Fan itself. |
+
+## Confirmed 2026-11-28 (after the calculator was built)
+
+- **Your hand is checked after it's destroyed.** Offering Bowl, Blessing Charm and Temple Bell look at your hand after the sale's destroy effects (Dagger, Torch, Skull). An Obsidian Skull emptying your hand makes an Offering Bowl triple. *(The rulebook still says holdings are checked at the reveal; see the suggested wording below.)*
+- **"If not" is a condition.** Midas's Coin has two per other player, "If you have less gold" and "If not": one is always met and one isn't, for Golden Contract and Daruma Doll.
+- "If"s that can never be met on a sold card (Mummy's Mask, Grappling Hook, Shadow Purse, Sealed Urn, an undestroyed Heart of Obsidian) still count as unmet for the Daruma Doll.
+- A Pile of Doubloons given a bonus gets it on each of its 4 units (Cleopatra's Pearls on the Pile is +10 × 4).
+
+## Suggested wording for Joe's files
+
+Not applied: the vault is Joe's. When a card's text changes, the app shows it as outdated until its handler is checked against the new text.
+
+**Obsidian Skull** (so it's clear it destroys last)
+- EN: "When you sell this artefact, after every other effect that destroys artefacts from your hand, destroy your entire hand. If you are selling 4 or more artefacts from the Curse of the Serpent Set, give all your other artefacts 30 sell value instead."
+- FR: "Quand vous vendez cet artéfact, après tous les autres effets qui détruisent des artéfacts de votre main, détruisez toute votre main. Si vous vendez 4 artéfacts ou plus de la collection Malédiction du Serpent, donnez plutôt 30 de valeur de vente à tous vos autres artéfacts."
+
+**Obsidian Dagger** (optional once the Skull says it; also "When selling" → "When you sell", like the other cards)
+- EN: "When you sell this artefact, choose an artefact from your hand and destroy it to give all your artefacts 20 sell value. This happens before the Obsidian Skull destroys your hand."
+- FR: "Quand vous vendez cet artéfact, choisissez un artéfact de votre main et détruisez-le pour donner 20 de valeur de vente à tous vos artéfacts. Cela se produit avant que le Crâne d'Obsidienne ne détruise votre main."
+
+**Rulebook, "When conditions are checked"** (the first sentence of the second paragraph)
+- Now: "All of these are checked **when the sales are revealed** (Step 2), together with conditions about *what you're selling*."
+- Suggested: "All of these are checked **after the sales are revealed and every 'When you sell' effect has destroyed what it destroys** (Step 3), together with conditions about *what you're selling*. An artefact destroyed from your hand no longer counts as held."
+
+## Sample sales
+
+All 11 sample sales in `docs/sample-sales.md` were checked and confirmed by Joe on 2026-11-28. They are tests in `tests/sell.test.ts`.
 
 ## Table and app
 

@@ -1,6 +1,6 @@
 {
   "version": "0.1",
-  "importedAt": "2026-11-28T16:01:39.069Z",
+  "importedAt": "2026-11-28T17:42:01.315Z",
   "deck": [
     {
       "era": "Ancient Greece",
@@ -84,7 +84,7 @@
         "text": "La valeur de vente finale de l'artéfact auquel celui-ci est attaché est doublée."
       },
       "textHash": "a6debbed9c44",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/cleopatras_earring.png",
         "fr": "fr/cleopatras_earring.png"
@@ -108,7 +108,7 @@
         "text": "Cet artéfact donne 20 de valeur de vente à tous les autres artéfacts. Les artéfacts de l'époque Égyptienne en reçoivent 10 de plus."
       },
       "textHash": "c00f00925f2e",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/cleopatras_crown.png",
         "fr": "fr/cleopatras_crown.png"
@@ -132,7 +132,7 @@
         "text": "Si vous vendez 2 exemplaires ou plus du même artéfact, ils gagnent chacun 20 de valeur de vente. Les artéfacts de l'époque Égyptienne en reçoivent 20 de plus."
       },
       "textHash": "e1e078cc0f23",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/cleopatras_mirror.png",
         "fr": "fr/cleopatras_mirror.png"
@@ -156,7 +156,7 @@
         "text": "La valeur de vente finale de cet artéfact est doublée."
       },
       "textHash": "9ae1e3693e1f",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/cleopatras_jewelry_box.png",
         "fr": "fr/cleopatras_jewelry_box.png"
@@ -180,7 +180,7 @@
         "text": "Cet artéfact donne 10 de valeur de vente à l'artéfact de votre choix. Les artéfacts de l'époque Égyptienne en reçoivent 10 de plus."
       },
       "textHash": "4e044fb7e5e5",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/cleopatras_pearls.png",
         "fr": "fr/cleopatras_pearls.png"
@@ -204,7 +204,7 @@
         "text": "Vous ne pouvez pas piocher de nouveaux artéfacts au tour qui suit la vente de cet artéfact."
       },
       "textHash": "5773d5672f66",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/mummys_sarcophagus.png",
         "fr": "fr/mummys_sarcophagus.png"
@@ -228,7 +228,7 @@
         "text": "Pour chaque autre artéfact que vous vendez dont la valeur de base est de 80 ou plus, cet artéfact gagne 60 de valeur de vente."
       },
       "textHash": "02238150b633",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/mummys_collar.png",
         "fr": "fr/mummys_collar.png"
@@ -252,7 +252,7 @@
         "text": "Tous les autres joueurs piochent un artéfact supplémentaire au début du prochain tour."
       },
       "textHash": "0ec56b7cc7f1",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/cursed_scepter.png",
         "fr": "fr/cursed_scepter.png"
@@ -276,7 +276,7 @@
         "text": "Dès que cet artéfact est mis en vitrine, il est détruit."
       },
       "textHash": "3c6fad008855",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/mummys_mask.png",
         "fr": "fr/mummys_mask.png"
@@ -300,7 +300,7 @@
         "text": "La valeur de vente de cet artéfact ne peut pas être modifiée."
       },
       "textHash": "7936eabbf2ea",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/ankh.png",
         "fr": "fr/ankh.png"
@@ -324,7 +324,7 @@
         "text": "Tous les artéfacts vendus ce tour-ci gagnent 20 de valeur de vente, y compris ceux des autres joueurs. Ceux de l'époque Égyptienne en gagnent 20 de plus."
       },
       "textHash": "2fb1d2a7f92d",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/sun_disk.png",
         "fr": "fr/sun_disk.png"
@@ -348,7 +348,7 @@
         "text": "La valeur de vente finale de tous les artéfacts vendus ce tour-ci est doublée, y compris ceux des autres joueurs."
       },
       "textHash": "5b5086e48bca",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/crown_of_ra.png",
         "fr": "fr/crown_of_ra.png"
@@ -372,7 +372,7 @@
         "text": "Lors de la prochaine phase de pioche, chaque joueur pioche exactement 5 artéfacts. Cela remplace la pioche habituelle jusqu'à 9, ainsi que tout effet qui modifie le nombre d'artéfacts piochés."
       },
       "textHash": "184793c00a9f",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/rising_sun_amulet.png",
         "fr": "fr/rising_sun_amulet.png"
@@ -401,7 +401,7 @@
         "text": "Tous les autres artéfacts vendus ce tour-ci perdent 10 de valeur de vente, y compris ceux des autres joueurs. Chaque joueur gagne en or la valeur qu'il a perdue, sauf vous : votre valeur perdue va à l'artéfact auquel celui-ci est attaché."
       },
       "textHash": "e7dbe275fe0e",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/lens_of_ra.png",
         "fr": "fr/lens_of_ra.png"
@@ -425,7 +425,7 @@
         "text": "Quand vous vendez cet artéfact, chaque joueur doit détruire l'un des artéfacts qu'il vend. Il gagne autant d'or que le double de sa valeur de base."
       },
       "textHash": "bcafbe26e369",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/altar_of_ra.png",
         "fr": "fr/altar_of_ra.png"
@@ -449,7 +449,7 @@
         "text": "Cet artéfact gagne 40 de valeur de vente pour chaque autre Fragment de Carte au Trésor que vous avez vendu durant cette partie."
       },
       "textHash": "4797b1d120a9",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/treasure_map_part.png",
         "fr": "fr/treasure_map_part.png"
@@ -473,7 +473,7 @@
         "text": "Pendant la phase d'échange, vous pouvez détruire cet artéfact pour en piocher un autre."
       },
       "textHash": "b6ec63d65407",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/sealed_treasure_chest.png",
         "fr": "fr/sealed_treasure_chest.png"
@@ -497,7 +497,7 @@
         "text": "Vos autres artéfacts dont la valeur de base est de 30 ou moins gagnent 20 de valeur de vente."
       },
       "textHash": "ef5ccde7e552",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/smugglers_account.png",
         "fr": "fr/smugglers_account.png"
@@ -521,7 +521,7 @@
         "text": "Cet artéfact donne 10 de valeur de vente à chaque autre artéfact. Les artéfacts ne provenant pas de l'époque Pirate en gagnent 20 de plus."
       },
       "textHash": "5b8324f658d6",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/smugglers_commission.png",
         "fr": "fr/smugglers_commission.png"
@@ -545,7 +545,7 @@
         "text": "Si vous vendez 7 artéfacts ou plus, donnez 20 de valeur de vente à tous vos artéfacts."
       },
       "textHash": "6d2c2e28a168",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/loot_sack.png",
         "fr": "fr/loot_sack.png"
@@ -574,7 +574,7 @@
         "text": "Les artéfacts stockés perdent leurs effets."
       },
       "textHash": "4bcf4f01ce54",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/smuggling_crate.png",
         "fr": "fr/smuggling_crate.png"
@@ -598,7 +598,7 @@
         "text": "Cet artéfact compte comme 4 artéfacts distincts. Chacun a un quart de la valeur de base de cet artéfact."
       },
       "textHash": "f92b50aae343",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/pile_of_doubloons.png",
         "fr": "fr/pile_of_doubloons.png"
@@ -622,7 +622,7 @@
         "text": "Cet artéfact gagne 50 de valeur de vente pour chaque joueur avec qui vous avez échangé ce tour-ci."
       },
       "textHash": "f7e47811ab2b",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/trading_manifest.png",
         "fr": "fr/trading_manifest.png"
@@ -646,7 +646,7 @@
         "text": "Pour chaque artéfact que vous vendez : s'il est le seul de sa collection, sa valeur de vente finale est doublée."
       },
       "textHash": "1390e0a91768",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/customs_stamp.png",
         "fr": "fr/customs_stamp.png"
@@ -675,7 +675,7 @@
         "text": "Les artéfacts stockés gagnent 40 de valeur de vente."
       },
       "textHash": "9dba5ad63546",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/trading_crate.png",
         "fr": "fr/trading_crate.png"
@@ -699,7 +699,7 @@
         "text": "Cet artéfact gagne 70 de valeur de vente s'il a été obtenu par échange avec un autre joueur."
       },
       "textHash": "3600a6049993",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/traded_cargo.png",
         "fr": "fr/traded_cargo.png"
@@ -723,7 +723,7 @@
         "text": "Si vous vendez des artéfacts de 3 collections différentes ou plus, choisissez un artéfact de chaque collection. La valeur de vente finale de chacun d'eux est doublée."
       },
       "textHash": "8fba33a8b275",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/trade_charter.png",
         "fr": "fr/trade_charter.png"
@@ -747,7 +747,7 @@
         "text": "Si vous vendez exactement 3 artéfacts de la collection Les Arts, la valeur de vente finale de cet artéfact est doublée. Si les 2 autres sont la Tête de Marbre et les Jambes de Marbre, sa valeur de vente finale est aussi triplée."
       },
       "textHash": "e7d984dc7b81",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/marble_bust.png",
         "fr": "fr/marble_bust.png"
@@ -771,7 +771,7 @@
         "text": "Si vous vendez exactement 3 artéfacts de la collection Les Arts, la valeur de vente finale de cet artéfact est doublée. Si les 2 autres sont le Buste de Marbre et les Jambes de Marbre, sa valeur de vente finale est aussi triplée."
       },
       "textHash": "4c3e54518a98",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/marble_head.png",
         "fr": "fr/marble_head.png"
@@ -795,7 +795,7 @@
         "text": "Si vous vendez exactement 3 artéfacts de la collection Les Arts, la valeur de vente finale de cet artéfact est doublée. Si les 2 autres sont la Tête de Marbre et le Buste de Marbre, sa valeur de vente finale est aussi triplée."
       },
       "textHash": "3f7ff8e1e75c",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/marble_legs.png",
         "fr": "fr/marble_legs.png"
@@ -819,7 +819,7 @@
         "text": "Si vous vendez exactement 3 artéfacts de la collection Les Arts, la valeur de vente finale de cet artéfact est doublée. Si les 2 autres sont la Flûte et le Tambour, sa valeur de vente finale est aussi triplée."
       },
       "textHash": "1e5ca8ffaef9",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/lyre.png",
         "fr": "fr/lyre.png"
@@ -843,7 +843,7 @@
         "text": "Si vous vendez exactement 3 artéfacts de la collection Les Arts, la valeur de vente finale de cet artéfact est doublée. Si les 2 autres sont la Lyre et le Tambour, sa valeur de vente finale est aussi triplée."
       },
       "textHash": "af0b52603da1",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/flute.png",
         "fr": "fr/flute.png"
@@ -867,7 +867,7 @@
         "text": "Si vous vendez exactement 3 artéfacts de la collection Les Arts, la valeur de vente finale de cet artéfact est doublée. Si les 2 autres sont la Lyre et la Flûte, sa valeur de vente finale est aussi triplée."
       },
       "textHash": "df15c1d654ec",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/drum.png",
         "fr": "fr/drum.png"
@@ -891,7 +891,7 @@
         "text": "Si un autre joueur vend plus d'artéfacts que vous, cet artéfact perd 80 de valeur de vente."
       },
       "textHash": "043f515a214b",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/racing_chariot.png",
         "fr": "fr/racing_chariot.png"
@@ -915,7 +915,7 @@
         "text": "Si vous n'avez pas obtenu cet artéfact ce tour-ci, il perd 80 de valeur de vente."
       },
       "textHash": "a878d542c634",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/hermess_sandals.png",
         "fr": "fr/hermess_sandals.png"
@@ -939,7 +939,7 @@
         "text": "Cet artéfact perd 40 de valeur de vente si vous n'avez pas participé au premier échange du tour."
       },
       "textHash": "2720ff67d36a",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/olympic_flame.png",
         "fr": "fr/olympic_flame.png"
@@ -963,7 +963,7 @@
         "text": "Si vous vendez l'artéfact ayant la plus haute valeur de base parmi les ventes de tous les joueurs, sa valeur de vente finale et celle de cet artéfact sont doublées."
       },
       "textHash": "07b2dfd21361",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/victors_crown.png",
         "fr": "fr/victors_crown.png"
@@ -987,7 +987,7 @@
         "text": "Vos artéfacts qui ont des conditions gagnent 30 de valeur de vente pour chaque condition remplie."
       },
       "textHash": "7aae4e1f7102",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/golden_contract.png",
         "fr": "fr/golden_contract.png"
@@ -1011,7 +1011,7 @@
         "text": "Répétez cet effet avec chaque joueur de la partie : Si vous avez échangé avec ce joueur pendant ce tour-ci, vous piochez tous les 2 un artéfact de plus au prochain tour."
       },
       "textHash": "9f68c75ddceb",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/wine_jug.png",
         "fr": "fr/wine_jug.png"
@@ -1035,7 +1035,7 @@
         "text": "Si vous vendez 2 collections avec le même nombre d'artéfacts dans chacune, donnez 20 de valeur de vente à tous vos artéfacts. Si les deux collections sont de l'époque de la Grèce Antique, donnez-leur 20 de plus."
       },
       "textHash": "a8185d45fbc4",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/gold_scale.png",
         "fr": "fr/gold_scale.png"
@@ -1059,7 +1059,7 @@
         "text": "Répétez cet effet avec chaque autre joueur : Si vous avez moins d'or que ce joueur, donnez 20 de valeur de vente à tous vos autres artéfacts. Sinon, cet artéfact gagne plutôt 20 de valeur de vente."
       },
       "textHash": "897ce3e2ba23",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/midass_coin.png",
         "fr": "fr/midass_coin.png"
@@ -1083,7 +1083,7 @@
         "text": "Donnez 30 de valeur de vente à tous les artéfacts que vous avez révélés ce tour-ci. Ceux de la collection Ninja en reçoivent 30 de plus."
       },
       "textHash": "45b5f25b7ce9",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/secret_scroll.png",
         "fr": "fr/secret_scroll.png"
@@ -1107,7 +1107,7 @@
         "text": "Si vous avez révélé cet artéfact ce tour-ci, sa valeur de vente finale est doublée."
       },
       "textHash": "61cffd9d0c46",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/shinobi_mask.png",
         "fr": "fr/shinobi_mask.png"
@@ -1131,7 +1131,7 @@
         "text": "Pendant la phase d'échange, si cet artéfact est en réserve, vous pouvez le révéler pour forcer tous les autres joueurs à également révéler l'un de leurs artéfacts en réserve."
       },
       "textHash": "1dd636bef8bf",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/grappling_hook.png",
         "fr": "fr/grappling_hook.png"
@@ -1155,7 +1155,7 @@
         "text": "Pendant la phase d'échange, vous pouvez détruire cet artéfact pour remettre tous vos autres artéfacts dans la pioche, mélanger celle-ci, puis piocher 9 nouveaux artéfacts."
       },
       "textHash": "3871e11332d3",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/smoke_bomb.png",
         "fr": "fr/smoke_bomb.png"
@@ -1179,7 +1179,7 @@
         "text": "Si cet artéfact est dans votre réserve et que le premier échange du tour se fait sans vous, vous pouvez le révéler pour voler la commission du premier échange de l'un des 2 joueurs de cet échange."
       },
       "textHash": "50ebb931e987",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/shadow_purse.png",
         "fr": "fr/shadow_purse.png"
@@ -1203,7 +1203,7 @@
         "text": "Triplez la valeur de vente finale de cet artéfact. Ensuite, le joueur qui a le moins d'or gagne autant d'or que ce montant. (*même si c'est vous !*)"
       },
       "textHash": "a2f5fa8d914c",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/spear_of_mercy.png",
         "fr": "fr/spear_of_mercy.png"
@@ -1227,7 +1227,7 @@
         "text": "Si vous vendez des artéfacts de plus d'une collection, chaque artéfact qui n'est pas de la collection dont vous vendez le plus gagne 30 de valeur de vente. (*en cas d'égalité, c'est vous qui choisissez !*)"
       },
       "textHash": "35dbd856eff4",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/rearguard_banner.png",
         "fr": "fr/rearguard_banner.png"
@@ -1256,7 +1256,7 @@
         "text": "Si tous les artéfacts stockés dans celui-ci sont de la même époque, vos artéfacts de cette époque gagnent 20 de valeur de vente."
       },
       "textHash": "bade22320ed1",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/katana_stand.png",
         "fr": "fr/katana_stand.png"
@@ -1280,7 +1280,7 @@
         "text": "Cet artéfact gagne 30 de valeur de vente pour chaque autre artéfact que vous vendez. Si vous vendez 7 artéfacts ou plus, il gagne plutôt 10 pour chacun, et vos autres artéfacts gagnent chacun 10 de valeur de vente."
       },
       "textHash": "99ac290deb74",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/commanders_war_fan.png",
         "fr": "fr/commanders_war_fan.png"
@@ -1304,7 +1304,7 @@
         "text": "Pour chaque condition non remplie sur vos artéfacts, donnez 20 de valeur de vente à tous vos artéfacts."
       },
       "textHash": "f4f717824acb",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/daruma_doll.png",
         "fr": "fr/daruma_doll.png"
@@ -1328,7 +1328,7 @@
         "text": "Cet artéfact perd 50 de valeur de vente pour chaque autre artéfact que vous vendez avec lui."
       },
       "textHash": "955ad3f60330",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/temple_statue.png",
         "fr": "fr/temple_statue.png"
@@ -1357,7 +1357,7 @@
         "text": "L'artéfact auquel celui-ci est attaché gagne une valeur de vente égale à la valeur de base la plus élevée parmi les artéfacts de votre main."
       },
       "textHash": "8c6fadd0a667",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/blessing_charm.png",
         "fr": "fr/blessing_charm.png"
@@ -1381,7 +1381,7 @@
         "text": "Cet artéfact perd 30 de valeur de vente pour chaque échange auquel vous avez participé ce tour-ci."
       },
       "textHash": "b61c03c8d26c",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/pot_of_moderation.png",
         "fr": "fr/pot_of_moderation.png"
@@ -1405,7 +1405,7 @@
         "text": "Quand vous vendez cet artéfact, vous pouvez échanger les valeurs de base de 2 artéfacts que vous vendez."
       },
       "textHash": "673a92c3ca60",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/balancing_stones.png",
         "fr": "fr/balancing_stones.png"
@@ -1429,7 +1429,7 @@
         "text": "Si vous ne vendez que 5 artéfacts ou moins, vos artéfacts gagnent une valeur de vente égale à la valeur de base la plus élevée parmi les artéfacts de votre main."
       },
       "textHash": "91bab5b223c4",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/temple_bell.png",
         "fr": "fr/temple_bell.png"
@@ -1453,7 +1453,7 @@
         "text": "Quand vous vendez cet artéfact, choisissez un artéfact de votre main et détruisez-le pour donner 20 de valeur de vente à tous vos artéfacts."
       },
       "textHash": "759deee3bf7c",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/obsidian_dagger.png",
         "fr": "fr/obsidian_dagger.png"
@@ -1477,7 +1477,7 @@
         "text": "Si votre main est vide, la valeur de vente finale de cet artéfact est triplée."
       },
       "textHash": "f607bc509c39",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/offering_bowl.png",
         "fr": "fr/offering_bowl.png"
@@ -1501,7 +1501,7 @@
         "text": "Si vous détruisez cet artéfact pendant la phase de vente, donnez 40 de valeur de vente à tous vos artéfacts."
       },
       "textHash": "c0264b3f3f61",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/heart_of_obsidian.png",
         "fr": "fr/heart_of_obsidian.png"
@@ -1525,7 +1525,7 @@
         "text": "Pendant la phase d'échange, vous pouvez détruire cet artéfact pour piocher 3 artéfacts. Choisissez-en 1 à garder et à mettre en vitrine, puis détruisez les 2 autres."
       },
       "textHash": "3f6caceba2ea",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/omen_stone.png",
         "fr": "fr/omen_stone.png"
@@ -1549,7 +1549,7 @@
         "text": "Cet artéfact gagne 50 de valeur de vente pour chaque artéfact que vous avez détruit ce tour-ci."
       },
       "textHash": "292b3071921b",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/hungry_idol.png",
         "fr": "fr/hungry_idol.png"
@@ -1573,7 +1573,7 @@
         "text": "Si c'est le dernier tour de la partie et que cet artéfact est toujours dans votre main après la phase de vente, détruisez-le pour gagner 300 or."
       },
       "textHash": "e46aa1269198",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/sealed_urn.png",
         "fr": "fr/sealed_urn.png"
@@ -1597,7 +1597,7 @@
         "text": "Au tour où vous vendez cet artéfact, tous les effets qui s'activent au dernier tour de la partie sont également actifs à ce tour-ci."
       },
       "textHash": "ffd169ce534e",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/eclipse_stone.png",
         "fr": "fr/eclipse_stone.png"
@@ -1621,7 +1621,7 @@
         "text": "Cet artéfact gagne 20 de valeur de vente pour chaque tour écoulé, y compris celui-ci. Si c'est le dernier tour de la partie, la valeur de vente finale de cet artéfact est doublée."
       },
       "textHash": "18e02d9a1ca6",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/calendar_stone.png",
         "fr": "fr/calendar_stone.png"
@@ -1645,7 +1645,7 @@
         "text": "Si c'est le dernier tour de la partie, vous pouvez détruire jusqu'à 3 artéfacts de votre main. Cet artéfact gagne 50 de valeur de vente pour chacun d'eux."
       },
       "textHash": "fd0b3b82b087",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/ceremonial_torch.png",
         "fr": "fr/ceremonial_torch.png"
@@ -1674,7 +1674,7 @@
         "text": "Si c'est le dernier tour de la partie, la valeur de vente finale de l'artéfact auquel celui-ci est attaché est doublée."
       },
       "textHash": "c252d10a8bc7",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/prophetic_scroll.png",
         "fr": "fr/prophetic_scroll.png"
@@ -1703,7 +1703,7 @@
         "text": "L'artéfact auquel celui-ci est attaché perd ses effets. Si vous vendez 4 artéfacts ou plus de la collection Malédiction du Serpent, la valeur de vente finale de l'artéfact auquel celui-ci est attaché est plutôt doublée."
       },
       "textHash": "59bd858e7635",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/mask_of_silence.png",
         "fr": "fr/mask_of_silence.png"
@@ -1727,7 +1727,7 @@
         "text": "Au prochain tour, après avoir pioché, vous êtes forcé de choisir 2 artéfacts de votre main et de les détruire. Si vous vendez 4 artéfacts ou plus de la collection Malédiction du Serpent, piochez plutôt 2 artéfacts supplémentaires au prochain tour."
       },
       "textHash": "688a9c9cd2cb",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/jade_necklace.png",
         "fr": "fr/jade_necklace.png"
@@ -1760,7 +1760,7 @@
         "text": "Volez jusqu'à 30 de valeur de base à l'artéfact auquel celui-ci est attaché et donnez-la à l'artéfact stocké à l'intérieur. Si vous vendez 4 artéfacts ou plus de la collection Malédiction du Serpent, ces deux artéfacts gagnent plutôt chacun la valeur de base de l'autre."
       },
       "textHash": "3b983d92b6ed",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/serpent_locket.png",
         "fr": "fr/serpent_locket.png"
@@ -1784,7 +1784,7 @@
         "text": "Quand vous vendez cet artéfact, détruisez toute votre main. Si vous vendez 4 artéfacts ou plus de la collection Malédiction du Serpent, donnez plutôt 30 de valeur de vente à tous vos autres artéfacts."
       },
       "textHash": "47fd24dd2ef4",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/obsidian_skull.png",
         "fr": "fr/obsidian_skull.png"
@@ -1808,7 +1808,7 @@
         "text": "Au tour où vous vendez cet artéfact, vous ne pouvez pas gagner plus de 500 or pendant la phase de vente. Si vous vendez 4 artéfacts ou plus de la collection Malédiction du Serpent, la valeur de vente finale de cet artéfact est plutôt doublée."
       },
       "textHash": "ab50d83bc347",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/serpents_eye.png",
         "fr": "fr/serpents_eye.png"
@@ -1832,7 +1832,7 @@
         "text": "Cet artéfact peut copier n'importe quel autre artéfact de votre choix."
       },
       "textHash": "3bb7702749e7",
-      "status": "manual",
+      "status": "automated",
       "art": {
         "en": "en/convincing_forgery.png",
         "fr": "fr/convincing_forgery.png"

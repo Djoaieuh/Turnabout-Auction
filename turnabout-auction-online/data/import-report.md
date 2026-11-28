@@ -25,5 +25,5 @@ None.
 
 ## Card status
 
-Automated: 0 · Manual: 72 · Outdated: 0
+Automated: 72 · Manual: 0 · Outdated: 0
 
