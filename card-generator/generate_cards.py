@@ -34,15 +34,16 @@ CAP_H = 22                   # era cap
 BAND_H = 66                  # set band
 COIN_D, COIN_RING = 52, 4    # value coin
 COIN_RIGHT, COIN_TOP = 12, 64
-NAME_TOP_GAP, NAME_RIGHT_PAD, NAME_SIZE, NAME_LH = 12, 72, 15, 1.15
+NAME_TOP_GAP, NAME_RIGHT_PAD, NAME_SIZE, NAME_LH = 12, 72, 16.5, 1.15
 BODY_GAP = 10                # between name and ribbons/text
-RIBBON_SIZE, RIBBON_PAD_L, RIBBON_PAD_R, RIBBON_PAD_V, RIBBON_NOTCH, RIBBON_GAP = 9.5, 9, 16, 2, 7, 4
-TEXT_SIZE, TEXT_LH, TEXT_MIN = 11, 1.4, 8.5
+RIBBON_SIZE, RIBBON_PAD_L, RIBBON_PAD_R, RIBBON_PAD_V, RIBBON_NOTCH, RIBBON_GAP = 10.5, 9, 16, 2, 7, 4
+TEXT_SIZE, TEXT_LH, TEXT_MIN = 12.5, 1.35, 9.5
+LABEL_SIZE = 9                # era name in the cap, set name under the emblem
 BOTTOM_PAD = 12
 INK, TEXT_INK, WHITE = "#1B1B1B", "#2A2A2A", "#FFFFFF"
 SUPERSAMPLE = 3              # draw bigger, then shrink: smooth edges
 
-FONT_FILES = {"regular": "Inter-Regular.otf", "semibold": "Inter-SemiBold.otf",
+FONT_FILES = {"regular": "Inter-Regular.otf", "italic": "Inter-Italic.otf", "semibold": "Inter-SemiBold.otf",
               "bold": "Inter-Bold.otf", "extrabold": "Inter-ExtraBold.otf"}
 _font_cache = {}
 
@@ -244,29 +245,64 @@ def draw_spaced(draw, xy, txt, f, fill, spacing=0.0):
         x += f.getlength(ch) + spacing
 
 
-def wrap(txt, f, max_w):
+def styled_words(txt):
+    """Split card text into words; each word is a list of (piece, italic) pieces.
+    Text between *asterisks* is italic, for small precisions like "(*even if it's you!*)"."""
+    words, word, piece, italic = [], [], "", False
+    for ch in txt + " ":
+        if ch == "*":
+            if piece:
+                word.append((piece, italic))
+            piece, italic = "", not italic
+        elif ch == " ":
+            if piece:
+                word.append((piece, italic))
+            if word:
+                words.append(word)
+            word, piece = [], ""
+        else:
+            piece += ch
+    return words
+
+
+def wrap(txt, f, max_w, fi=None):
+    """Wrap text into lines of words; each word is a list of (piece, italic) pieces."""
+    fi = fi or f
+    space = f.getlength(" ")
+    def wlen(word):
+        return sum((fi if it else f).getlength(t) for t, it in word)
     lines = []
     for para in txt.split("\n"):
-        words, line = para.split(), ""
-        for w in words:
-            trial = (line + " " + w).strip()
-            if f.getlength(trial) <= max_w or not line:
-                line = trial
+        line, width = [], 0.0
+        for word in styled_words(para):
+            w = wlen(word)
+            if not line or width + space + w <= max_w:
+                width += (space if line else 0) + w
+                line.append(word)
             else:
                 lines.append(line)
-                line = w
+                line, width = [word], w
         lines.append(line)
     return lines
 
 
-def text_box(draw, txt, x, y, max_w, f, size, lh, fill):
-    """Draw wrapped text; returns the height used."""
+def text_box(draw, txt, x, y, max_w, f, size, lh, fill, fi=None):
+    """Draw wrapped text (with *italic* parts); returns the height used."""
+    fi = fi or f
     step = size * lh
-    lines = wrap(txt, f, max_w)
+    lines = wrap(txt, f, max_w, fi)
     asc, desc = f.getmetrics()
     off = (step - (asc + desc)) / 2
+    space = f.getlength(" ")
     for i, line in enumerate(lines):
-        draw.text((x, y + off + i * step), line, font=f, fill=fill)
+        cx = x
+        for k, word in enumerate(line):
+            if k:
+                cx += space
+            for t, it in word:
+                ff = fi if it else f
+                draw.text((cx, y + off + i * step), t, font=ff, fill=fill)
+                cx += ff.getlength(t)
     return len(lines) * step
 
 
@@ -293,23 +329,28 @@ def render_card(card, lang, styles, scale):
     # era cap
     d.rectangle([0, 0, W, CAP_H * s], fill=rgba(era["color"]))
     fill_pattern(img, styles["patterns"][era["pattern"]], (0, 0, CARD_W, CAP_H), 0.30, s)
-    f = font("bold", 8.5 * s)
+    f = font("bold", LABEL_SIZE * s)
     asc, desc = f.getmetrics()
-    draw_spaced(d, (12 * s, (CAP_H * s - (asc + desc)) / 2), era_label, f, rgba(WHITE), 0.16 * 8.5 * s)
+    draw_spaced(d, (12 * s, (CAP_H * s - (asc + desc)) / 2), era_label, f, rgba(WHITE), 0.16 * LABEL_SIZE * s)
 
     # set band: emblem + set name, centred
     d.rectangle([0, CAP_H * s, W, (CAP_H + BAND_H) * s], fill=rgba(col))
     fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.16, s)
-    f = font("bold", 8.5 * s)
+    f = font("bold", LABEL_SIZE * s)
     asc, desc = f.getmetrics()
     label_h = (asc + desc) / s
     group_h = 26 + 3 + label_h
     top = CAP_H + (BAND_H - group_h) / 2
-    draw_icon(img, st["icon"], CARD_W / 2, top + 13, 26, rgba(WHITE), 1.7, s)
-    d = ImageDraw.Draw(img)
-    sp = 0.14 * 8.5 * s
+    sp = 0.14 * LABEL_SIZE * s
     lw = text_width(set_label, f, sp)
-    draw_spaced(d, ((W - lw) / 2, (top + 29) * s), set_label, f, rgba(WHITE), sp)
+    # centred on the card, unless a long set name would run under the value coin:
+    # then the emblem and name slide left just enough to clear it
+    clear_x = CARD_W - COIN_RIGHT - COIN_D - 10
+    gx = min(CARD_W / 2, clear_x - lw / s / 2)
+    gx = max(gx, PAD + lw / s / 2)
+    draw_icon(img, st["icon"], gx, top + 13, 26, rgba(WHITE), 1.7, s)
+    d = ImageDraw.Draw(img)
+    draw_spaced(d, (gx * s - lw / 2, (top + 29) * s), set_label, f, rgba(WHITE), sp)
 
     # value coin (soft shadow, white ring, set colour)
     cx = (CARD_W - COIN_RIGHT - COIN_D / 2) * s
@@ -349,8 +390,8 @@ def render_card(card, lang, styles, scale):
     avail = CARD_H - BOTTOM_PAD - y
     size = TEXT_SIZE
     while True:
-        f = font("regular", size * s)
-        lines = wrap(text, f, (CARD_W - 2 * PAD) * s)
+        f, fi = font("regular", size * s), font("italic", size * s)
+        lines = wrap(text, f, (CARD_W - 2 * PAD) * s, fi)
         if len(lines) * size * TEXT_LH <= avail or size <= TEXT_MIN:
             break
         size -= 0.5
@@ -358,7 +399,7 @@ def render_card(card, lang, styles, scale):
         print(f"  ! text too long on '{name}' ({lang}): it overflows the card", file=sys.stderr)
     elif size < TEXT_SIZE:
         print(f"  - '{name}' ({lang}): text shrunk to {size}px to fit")
-    text_box(d, text, PAD * s, y * s, (CARD_W - 2 * PAD) * s, f, size * s, TEXT_LH, rgba(TEXT_INK))
+    text_box(d, text, PAD * s, y * s, (CARD_W - 2 * PAD) * s, f, size * s, TEXT_LH, rgba(TEXT_INK), fi)
 
     # rounded corners, then shrink to the final size
     mask = Image.new("L", img.size, 0)
@@ -470,6 +511,27 @@ def write_csv(cards, lang, url_folder, out_file):
     return len(rows) - 1
 
 
+def _fold(t):
+    return unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().lower()
+
+
+def pick_eras(spec, cards, styles):
+    """Turn "egypt, aztec, japan" into the eras' exact English names. Stops on a typo or an ambiguous word."""
+    known = sorted({c["era"] for c in cards if c.get("era") not in (None, "N/A")})
+    picked, problems = [], []
+    for word in [w.strip() for w in spec.split(",") if w.strip()]:
+        hits = [e for e in known if _fold(word) in _fold(e) or _fold(word) in _fold(styles["eras"].get(e, {}).get("label_fr", ""))]
+        if len(hits) == 1:
+            picked.append(hits[0])
+        elif not hits:
+            problems.append(f"{word!r} matches no era (eras: {', '.join(known)})")
+        else:
+            problems.append(f"{word!r} matches several eras: {', '.join(hits)}")
+    if problems:
+        sys.exit("Can't make the CSV, fix --eras:\n  " + "\n  ".join(problems))
+    return list(dict.fromkeys(picked))
+
+
 def main():
     settings = json.loads((HERE / "settings.json").read_text(encoding="utf-8"))
     ap = argparse.ArgumentParser(description="Generate Turnabout Auction card images.")
@@ -482,6 +544,7 @@ def main():
     ap.add_argument("--scale", type=float, default=4, help="1 = 130 x 160, 4 = 520 x 640 (default)")
     ap.add_argument("--only", help="only cards whose name contains this text")
     ap.add_argument("--no-sheet", action="store_true", help="skip the overview image")
+    ap.add_argument("--eras", help='CSV with only these eras, e.g. "egypt, aztec, japan" (images are still all drawn)')
     a = ap.parse_args()
 
     build = settings["wip" if a.wip else "live"]
@@ -508,6 +571,7 @@ def main():
     else:
         csv_base = settings["image_base_url"].rstrip("/") + "/" + out_dir.relative_to(repo).as_posix()
 
+
     styles = json.loads(Path(a.styles).read_text(encoding="utf-8"))
     cards = load_cards(a.input)
     if a.only:
@@ -517,6 +581,14 @@ def main():
     if problems:
         print("Can't generate, fix these first:", *problems, sep="\n  ")
         sys.exit(1)
+
+    # --eras: the CSV keeps only those eras (cards with no era are always kept)
+    csv_cards, csv_suffix = cards, ""
+    if a.eras and csv_base:
+        eras = pick_eras(a.eras, cards, styles)
+        csv_cards = [c for c in cards if c.get("era") in eras or c.get("era") in (None, "N/A")]
+        csv_suffix = "_" + "_".join(slug(e) for e in eras)
+        print(f"CSV eras: {', '.join(eras)} (+ cards with no era)")
 
     for lang in langs:
         out = Path(a.out) / lang
@@ -530,8 +602,9 @@ def main():
         if not a.no_sheet:
             contact_sheet(made, Path(a.out) / f"overview_{lang}.jpg")
         if csv_base:
-            n = write_csv(cards, lang, f"{csv_base}/{lang}", Path(a.out) / CSV_NAMES[lang])
-            print(f"{lang}: {CSV_NAMES[lang]} ({n} rows, one per copy)")
+            name = CSV_NAMES[lang].replace(".csv", f"{csv_suffix}.csv")
+            n = write_csv(csv_cards, lang, f"{csv_base}/{lang}", Path(a.out) / name)
+            print(f"{lang}: {name} ({n} rows, one per copy)")
     if not csv_base:
         print(f"No CSV: {csv_skip}")
 

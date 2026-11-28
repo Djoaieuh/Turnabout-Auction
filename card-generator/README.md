@@ -58,7 +58,23 @@ The links only work once the images are on GitHub, so **commit and push the `car
 
 In playingcards.io, the card template needs one image layer whose Card Data Field is `image`, set to "Different per-card" and covering the whole card. The old text layers and the colour background aren't needed any more: everything is in the picture.
 
+### Only some eras
+
+To play with only some eras, list them with `--eras`, separated by commas:
+
+```
+python generate_cards.py --eras "egypt, aztec, japan"
+```
+
+- A part of the name is enough, in English or French, upper or lower case: `egypt`, `aztec`, `japan`, `greece`, `pirate`. If a word matches no era, or several, the program stops and lists the eras.
+- Cards with no era (like Convincing Forgery) are always included.
+- The files get the eras in their name, e.g. `TurnaboutAuctionArtefactsList_EN_egyptian_aztec_empire_feudal_japan.csv`, so the full CSVs are left as they are.
+
 No CSV is written with `--wip` (those images aren't pushed), with `--only` (the CSV needs every card), or when `--out` is outside the repo.
+
+### Italic precisions
+
+Text between asterisks is drawn in *italics*. It's used for the small precisions at the end of a card, in parentheses: `(*even if it's you!*)`. Write them the same way in the card note, in both languages.
 
 ### Options
 
@@ -71,6 +87,7 @@ No CSV is written with `--wip` (those images aren't pushed), with `--only` (the 
 | `--scale N` | Size: 1 = 130 × 160, 2 = 260 × 320, 4 = 520 × 640 (default) |
 | `--only TEXT` | Only cards whose English name contains TEXT, e.g. `--only "Serpent"` |
 | `--no-sheet` | Skip the overview images |
+| `--eras "egypt, aztec, japan"` | Make a CSV with only these eras (see "Only some eras" below). All images are still drawn |
 
 ## Input
 

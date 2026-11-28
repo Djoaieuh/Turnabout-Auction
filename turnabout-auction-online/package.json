@@ -1,0 +1,27 @@
+{
+  "name": "turnabout-auction-online",
+  "version": "0.0.1",
+  "description": "Online table for Turnabout Auction",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "import-cards": "tsx scripts/import-cards.ts",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1"
+  },
+  "private": true,
+  "type": "module"
+}

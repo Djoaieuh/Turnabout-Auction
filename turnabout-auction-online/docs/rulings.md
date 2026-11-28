@@ -1,0 +1,53 @@
+# Rulings from Joe (2026-11-28)
+
+Answers to the pre-build questions, for game version 0.1. Each line that affects a calculation becomes a test in milestone 2. Joe's vault stays the source of truth: copy anything here that belongs in `Rules Audit.md`, and the vault wins if they ever disagree.
+
+Where Joe didn't comment, he accepted the suggested reading.
+
+## Sell phase order
+
+- **All sales are simultaneous.** Every player's sale resolves at the same time, so cards that affect other players' sales (Sun Disk, Lens of Ra, Crown of Ra, Altar of Ra) need no player order. The rulebook's "go around the table" is wrong.
+- **Order of resolution, for all players at once:**
+  1. "When you sell" effects that destroy artefacts (so Hungry Idol and Altar of Ra see them). This follows the earlier Rules Audit ruling; Joe's own list starts at step 2.
+  2. Base value changes.
+  3. Sell value changes (flat bonuses and penalties).
+  4. Final sell value changes (multipliers).
+- Balancing Stones' swap happens before Serpent Locket's base value change.
+
+## Cards
+
+| Card | Ruling |
+|---|---|
+| Serpent Locket | Attached to A, B stored inside; all three join A's group. A loses up to 30 base value (never below 0); B gains what A lost. With 4+ Serpent, A becomes A+B and B becomes B+A, both from the values before the swap. |
+| Convincing Forgery | Must copy another artefact in the same sale, chosen in Step 1. Becomes it entirely, keyword included, and counts as the copied card's Set for the Two-Set Rule. Can't copy another Forgery. |
+| Golden Contract | Each "If" on your sold artefacts that is true gives that artefact +30. Penalty "If"s count. "Repeat for each…" cards count once per repetition that's true. |
+| Daruma Doll | Each "If" on your sold artefacts that is false gives all your artefacts +20 (the Doll too). Cards that lost their effects don't count. Several Dolls stack. |
+| Pile of Doubloons | 4 units, base value 10 each, bonuses applied per unit. Counts as 4 artefacts everywhere (7 or more, Temple Statue, War Fan, Racing Chariot), and as **4 destroyed artefacts** for Hungry Idol. Reads as 10 for Victor's Crown and Mummy's Collar. |
+| Smuggling Crate | Up to 2 stored. They lose all effects, penalties and "when you sell" effects included, but still earn base value plus bonuses from other cards and still count for their own Set. |
+| Blessing Charm | Attached artefact gains the highest base value among the artefacts you kept (at the reveal); +0 if you kept nothing. |
+| Grappling Hook | Reveal it; each other player who has a reserve picks one of their own reserve cards to reveal. Counts as revealing (Secret Scroll, Shinobi Mask, Mummy's Mask). |
+| Jade Necklace | Next turn, right after your draw, destroy 2 cards of your choice from your hand (all of them if you have fewer). With 4+ Serpent, draw 2 extra after your normal draw instead. Nothing on turn 5. Rising Sun Amulet overrides the extra draws. |
+| Eclipse Stone | Only your own "last turn" conditions are met on that turn, including Sealed Urn's 300 gold. The game doesn't end; "next turn" effects still happen. |
+| Prophetic Scroll | Doubles the attached card on the last turn (or an Eclipse turn). Several on one card stack, ×2 each. Otherwise sells for its own value. |
+| Hungry Idol | +50 per artefact of yours destroyed this turn, whatever destroyed it (Obsidian Skull, Dagger, Torch, Altar of Ra, Jade Necklace, Mummy's Mask, or Smoke Bomb, Omen Stone or Sealed Treasure Chest destroying itself). Pile of Doubloons counts as 4. Cards shuffled away by Smoke Bomb don't count. |
+| Victor's Crown | Compares base values across all players' sales, after base value changes; ties go your way. Doubles one of your artefacts with that value (your choice) and the Crown. **If the Crown itself is the highest, it is doubled twice (×4).** |
+| Treasure Map Part | **The count updates as each Map Part is sold.** Three Map Parts sold together with none sold before: the 1st is worth 40, the 2nd 80, the 3rd 120 (total 240). Map Parts from earlier turns raise the starting count. A Forgery copying a Map Part counts. |
+| Mummy's Collar | +60 per other artefact in your sale (stored and attached included) with base value 80 or more, after base value changes. |
+| Spear of Mercy | **Base value is 100** (the card is right; the 0.1 Changelog says 60). "Least gold" is read from gold at the reveal, before anyone is paid. If two players tie for least, the Spear's owner chooses. |
+| Crown of Ra | However many are sold, every artefact sold that turn is doubled exactly once. |
+| Altar of Ra | Each player picks which of their own sold artefacts to destroy (the Altar itself is allowed). Everyone gains the gold, the Altar's owner included. |
+| Lens of Ra | Your own other sold artefacts lose 10 too; the attached card gains your total loss. Other players gain 10 gold per artefact they sold (Pile of Doubloons = 4). |
+| Serpent's Eye | The 500 cap is on your own sale's total; gold from other players' cards (Lens, Altar, Spear) doesn't count toward it. |
+| Katana Stand | Gives nothing if empty. |
+| Commander's War Fan | "7 or more" includes the Fan itself. |
+
+## Table and app
+
+- **Players:** build for 3 and up (Eras = players + 1), test with 3 and 4.
+- **First trade:** the first trade accepted in the app is the first trade.
+- **Undo:** placement until confirmed; trade offers until accepted; a locked sale until everyone has locked in. Reveals and accepted trades are final.
+- **Talking:** Discord alongside; the app has a simple text chat.
+- **Test data:** don't use the game records (they're pre-0.1). Ask Joe for agreed sales instead.
+- **Card art:** Joe provided card renders (`cards-wip/en`, `cards-wip/fr`). See the README for how the app uses them.
+- **Hosting:** $0 a month, client on GitHub Pages under Joe's account. Repository name: `turnabout-auction-online` (suggested, not yet confirmed).
+- **Card source:** `Documents\Turnabout Auction - SANDBOX` is the 0.1 vault. `Documents\Turnabout Auction` is pre-0.1 and must not be imported.
