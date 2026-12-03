@@ -63,9 +63,21 @@
       "color": "#9A5A22",
       "icon": "M3 20 C7 16 9 18 12 14 M14 8 L20 14 M20 8 L14 14"
     },
+    "Captain Kidd's Treasure": {
+      "label": "Captain Kidd's Treasure",
+      "label_fr": "Trésor du Capitaine Kidd",
+      "color": "#9A5A22",
+      "icon": "M3 11 C3 5.5 21 5.5 21 11 V20 H3 Z M3 11 H21 M10 11 V14.5 H14 V11"
+    },
     "Smuggler's Cache": {
       "label": "Smuggler's Cache",
       "label_fr": "Cache du Contrebandier",
+      "color": "#2F4858",
+      "icon": "M4 6 H20 V20 H4 Z M4 6 L20 20 M4 13 H20"
+    },
+    "Black Market": {
+      "label": "Black Market",
+      "label_fr": "Marché Noir",
       "color": "#2F4858",
       "icon": "M4 6 H20 V20 H4 Z M4 6 L20 20 M4 13 H20"
     },
@@ -74,6 +86,12 @@
       "label_fr": "Compagnie Commerciale",
       "color": "#257A74",
       "icon": "M12 3 a2 2 0 1 0 0.01 0 M12 7 V21 M7 11 H17 M4 15 C5 19 9 21 12 21 C15 21 19 19 20 15"
+    },
+    "Royal Trading Company": {
+      "label": "Royal Trading Company",
+      "label_fr": "Compagnie Royale de Commerce",
+      "color": "#257A74",
+      "icon": "M4 18 L3 7.5 L8 11.5 L12 4.5 L16 11.5 L21 7.5 L20 18 Z M4 21.5 H20"
     },
     "The Arts": {
       "label": "The Arts",

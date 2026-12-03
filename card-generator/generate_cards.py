@@ -245,18 +245,38 @@ def draw_spaced(draw, xy, txt, f, fill, spacing=0.0):
         x += f.getlength(ch) + spacing
 
 
+# Timing labels that open a sentence ("On unveiling:", "Next turn, at the end of the draw phase:"...).
+# Everything from the label up to its colon is drawn in bold.
+TIMING_LABELS = ["Before unveiling", "On unveiling", "After the sale", "Next turn",
+                 "Avant le dévoilement", "Au dévoilement", "Après la vente", "Au prochain tour"]
+TIMING_RE = re.compile(r"(^|(?<=[.!?] ))((?:" + "|".join(map(re.escape, TIMING_LABELS)) + r")[^.:]*:)")
+BOLD = "\x01"  # marks the start and end of a bold part
+
+
+def mark_timing(txt):
+    """Wrap the timing labels of a card text in BOLD markers."""
+    return TIMING_RE.sub(lambda m: m.group(1) + BOLD + m.group(2) + BOLD, txt)
+
+
 def styled_words(txt):
-    """Split card text into words; each word is a list of (piece, italic) pieces.
-    Text between *asterisks* is italic, for small precisions like "(*even if it's you!*)"."""
-    words, word, piece, italic = [], [], "", False
+    """Split card text into words; each word is a list of (piece, style) pieces, style being
+    "r" (regular), "i" (italic) or "b" (bold).
+    Text between *asterisks* is italic, for small precisions like "(*even if it's you!*)".
+    Text between BOLD markers is bold (timing labels, see mark_timing)."""
+    words, word, piece, italic, bold = [], [], "", False, False
+    style = lambda: "b" if bold else ("i" if italic else "r")
     for ch in txt + " ":
-        if ch == "*":
+        if ch in ("*", BOLD):
             if piece:
-                word.append((piece, italic))
-            piece, italic = "", not italic
+                word.append((piece, style()))
+            piece = ""
+            if ch == "*":
+                italic = not italic
+            else:
+                bold = not bold
         elif ch == " ":
             if piece:
-                word.append((piece, italic))
+                word.append((piece, style()))
             if word:
                 words.append(word)
             word, piece = [], ""
@@ -265,12 +285,12 @@ def styled_words(txt):
     return words
 
 
-def wrap(txt, f, max_w, fi=None):
-    """Wrap text into lines of words; each word is a list of (piece, italic) pieces."""
-    fi = fi or f
+def wrap(txt, f, max_w, fi=None, fb=None):
+    """Wrap text into lines of words; each word is a list of (piece, style) pieces."""
+    fonts = {"r": f, "i": fi or f, "b": fb or f}
     space = f.getlength(" ")
     def wlen(word):
-        return sum((fi if it else f).getlength(t) for t, it in word)
+        return sum(fonts[st].getlength(t) for t, st in word)
     lines = []
     for para in txt.split("\n"):
         line, width = [], 0.0
@@ -286,11 +306,11 @@ def wrap(txt, f, max_w, fi=None):
     return lines
 
 
-def text_box(draw, txt, x, y, max_w, f, size, lh, fill, fi=None):
-    """Draw wrapped text (with *italic* parts); returns the height used."""
-    fi = fi or f
+def text_box(draw, txt, x, y, max_w, f, size, lh, fill, fi=None, fb=None):
+    """Draw wrapped text (with *italic* and bold parts); returns the height used."""
+    fonts = {"r": f, "i": fi or f, "b": fb or f}
     step = size * lh
-    lines = wrap(txt, f, max_w, fi)
+    lines = wrap(txt, f, max_w, fonts["i"], fonts["b"])
     asc, desc = f.getmetrics()
     off = (step - (asc + desc)) / 2
     space = f.getlength(" ")
@@ -299,8 +319,8 @@ def text_box(draw, txt, x, y, max_w, f, size, lh, fill, fi=None):
         for k, word in enumerate(line):
             if k:
                 cx += space
-            for t, it in word:
-                ff = fi if it else f
+            for t, st in word:
+                ff = fonts[st]
                 draw.text((cx, y + off + i * step), t, font=ff, fill=fill)
                 cx += ff.getlength(t)
     return len(lines) * step
@@ -309,6 +329,164 @@ def text_box(draw, txt, x, y, max_w, f, size, lh, fill, fi=None):
 # ---------------------------------------------------------------------------
 # One card
 # ---------------------------------------------------------------------------
+SET_STYLE = "plaque-side"          # look of the set band, see draw_set_band (settings.json "set_style" or --set-style)
+SET_STYLES = ["classic", "bold", "lockup", "plaque", "strip", "plaque-xl", "plaque-side", "medallion", "plaque-tall"]
+BAND_H_FOR_STYLE = {"plaque-tall": 84}   # styles that need a taller band
+
+
+def fit_size(txt, weight, size, min_size, max_w, spacing_em, s):
+    """Largest font size (down to min_size) at which txt fits in max_w design units."""
+    while True:
+        f = font(weight, size * s)
+        w = text_width(txt, f, spacing_em * size * s) / s
+        if w <= max_w or size <= min_size:
+            return f, size, w
+        size -= 0.5
+
+
+def draw_plaque(img, set_label, col, cx, y, max_w, s, size=11.5, min_size=8.5):
+    """White pill with the set name in the set colour, centred on cx, top at y. Returns its height."""
+    f, size, lw = fit_size(set_label, "extrabold", size, min_size, max_w - 16, 0.08, s)
+    asc, desc = f.getmetrics()
+    th = (asc + desc) / s
+    ph, pw = th + 7, lw + 16
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([(cx - pw / 2) * s, y * s, (cx + pw / 2) * s, (y + ph) * s], radius=ph / 2 * s, fill=rgba(WHITE))
+    draw_spaced(d, ((cx - lw / 2) * s, (y + 3.5) * s), set_label, f, rgba(col), 0.08 * size * s)
+    return ph, pw
+
+
+def plaque_size(set_label, max_w, s, size=11.5, min_size=8.5):
+    f, size, lw = fit_size(set_label, "extrabold", size, min_size, max_w - 16, 0.08, s)
+    asc, desc = f.getmetrics()
+    return (asc + desc) / s + 7, lw + 16
+
+
+def draw_set_band(img, st, era, set_label, styles, s):
+    col = st["color"]
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, CAP_H * s, round(CARD_W * s), (CAP_H + BAND_H) * s], fill=rgba(col))
+    coin_left = CARD_W - COIN_RIGHT - COIN_D - 10          # keep text clear of the value coin
+    style = SET_STYLE
+
+    if style == "classic":
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.16, s)
+        f = font("bold", LABEL_SIZE * s)
+        asc, desc = f.getmetrics()
+        group_h = 26 + 3 + (asc + desc) / s
+        top = CAP_H + (BAND_H - group_h) / 2
+        sp = 0.14 * LABEL_SIZE * s
+        lw = text_width(set_label, f, sp)
+        gx = min(CARD_W / 2, coin_left - lw / s / 2)
+        gx = max(gx, PAD + lw / s / 2)
+        draw_icon(img, st["icon"], gx, top + 13, 26, rgba(WHITE), 1.7, s)
+        draw_spaced(ImageDraw.Draw(img), (gx * s - lw / 2, (top + 29) * s), set_label, f, rgba(WHITE), sp)
+
+    elif style == "bold":
+        # same layout, bigger emblem and name, calmer pattern behind
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.09, s)
+        f, size, lw = fit_size(set_label, "extrabold", 12.5, 9, coin_left - PAD, 0.08, s)
+        asc, desc = f.getmetrics()
+        ic = 34
+        group_h = ic + 2 + (asc + desc) / s
+        top = CAP_H + (BAND_H - group_h) / 2
+        gx = min(CARD_W / 2, coin_left - lw / 2)
+        gx = max(gx, PAD + lw / 2)
+        draw_icon(img, st["icon"], gx, top + ic / 2, ic, rgba(WHITE), 2.1, s)
+        draw_spaced(ImageDraw.Draw(img), ((gx - lw / 2) * s, (top + ic + 2) * s), set_label, f, rgba(WHITE), 0.08 * size * s)
+
+    elif style == "lockup":
+        # emblem on the left, big set name beside it, like a header
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.10, s)
+        ic = 38
+        x_txt = PAD + ic + 8
+        f, size, lw = fit_size(set_label, "extrabold", 15, 9.5, CARD_W - PAD - x_txt, 0.04, s)
+        cy = CAP_H + BAND_H / 2 - 4                          # a little high, above the coin
+        draw_icon(img, st["icon"], PAD + ic / 2, cy, ic, rgba(WHITE), 2.2, s)
+        asc, desc = f.getmetrics()
+        draw_spaced(ImageDraw.Draw(img), (x_txt * s, cy * s - (asc + desc) / 2), set_label, f, rgba(WHITE), 0.04 * size * s)
+
+    elif style == "plaque":
+        # set name on a white plaque in the set colour: maximum contrast
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.14, s)
+        f, size, lw = fit_size(set_label, "extrabold", 11.5, 8.5, coin_left - PAD - 16, 0.08, s)
+        asc, desc = f.getmetrics()
+        th = (asc + desc) / s
+        ph, pw = th + 7, lw + 16
+        ic = 30
+        group_h = ic + 4 + ph
+        top = CAP_H + (BAND_H - group_h) / 2
+        gx = min(CARD_W / 2, coin_left - pw / 2)
+        gx = max(gx, PAD + pw / 2)
+        draw_icon(img, st["icon"], gx, top + ic / 2, ic, rgba(WHITE), 2.0, s)
+        d = ImageDraw.Draw(img)
+        py = top + ic + 4
+        d.rounded_rectangle([(gx - pw / 2) * s, py * s, (gx + pw / 2) * s, (py + ph) * s], radius=ph / 2 * s, fill=rgba(WHITE))
+        draw_spaced(d, ((gx - lw / 2) * s, (py + 3.5) * s), set_label, f, rgba(col), 0.08 * size * s)
+
+    elif style == "plaque-xl":
+        # plaque, with the emblem as big as the band allows
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.12, s)
+        ph, pw = plaque_size(set_label, coin_left - PAD, s)
+        ic = BAND_H - ph - 8
+        top = CAP_H + 3
+        gx = max(min(CARD_W / 2, coin_left - pw / 2), PAD + pw / 2)
+        draw_icon(img, st["icon"], gx, top + ic / 2, ic, rgba(WHITE), 2.6, s)
+        draw_plaque(img, set_label, col, gx, top + ic + 1, coin_left - PAD, s)
+
+    elif style == "plaque-side":
+        # huge emblem on the left, plaque beside it
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.12, s)
+        ic = BAND_H - 10
+        draw_icon(img, st["icon"], PAD + ic / 2, CAP_H + BAND_H / 2, ic, rgba(WHITE), 2.8, s)
+        x0 = PAD + ic + 8
+        ph, pw = plaque_size(set_label, CARD_W - PAD - x0, s, 12.5)
+        cy = CAP_H + BAND_H / 2 - 9                        # above the value coin
+        draw_plaque(img, set_label, col, x0 + pw / 2, cy - ph / 2, CARD_W - PAD - x0, s, 12.5)
+
+    elif style == "medallion":
+        # emblem in a white medallion (like the value coin), plaque beside it
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.12, s)
+        md = BAND_H - 10
+        mcx, mcy = PAD + md / 2, CAP_H + BAND_H / 2
+        d = ImageDraw.Draw(img)
+        r = md / 2 * s
+        sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(sh).ellipse([mcx * s - r, mcy * s - r + s, mcx * s + r, mcy * s + r + s], fill=(0, 0, 0, 60))
+        img.alpha_composite(sh)
+        ImageDraw.Draw(img).ellipse([mcx * s - r, mcy * s - r, mcx * s + r, mcy * s + r], fill=rgba(WHITE))
+        draw_icon(img, st["icon"], mcx, mcy, md * 0.66, rgba(col), 2.6, s)
+        x0 = PAD + md + 8
+        ph, pw = plaque_size(set_label, CARD_W - PAD - x0, s, 12.5)
+        cy = CAP_H + BAND_H / 2 - 9
+        draw_plaque(img, set_label, col, x0 + pw / 2, cy - ph / 2, CARD_W - PAD - x0, s, 12.5)
+
+    elif style == "plaque-tall":
+        # taller band: big centred emblem, plaque below
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.12, s)
+        ph, pw = plaque_size(set_label, coin_left - PAD, s, 12)
+        ic = BAND_H - ph - 12
+        top = CAP_H + 5
+        gx = max(min(CARD_W / 2, coin_left - pw / 2), PAD + pw / 2)
+        draw_icon(img, st["icon"], gx, top + ic / 2, ic, rgba(WHITE), 2.8, s)
+        draw_plaque(img, set_label, col, gx, top + ic + 2, coin_left - PAD, s, 12)
+
+    elif style == "strip":
+        # big emblem, set name on a darker strip along the bottom of the band
+        fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.12, s)
+        sh = 20
+        strip = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        ImageDraw.Draw(strip).rectangle([0, (CAP_H + BAND_H - sh) * s, round(CARD_W * s), (CAP_H + BAND_H) * s], fill=(0, 0, 0, 70))
+        img.alpha_composite(strip)
+        f, size, lw = fit_size(set_label, "extrabold", 12, 8.5, coin_left - PAD, 0.10, s)
+        asc, desc = f.getmetrics()
+        ic = 32
+        ic_cy = CAP_H + (BAND_H - sh) / 2
+        draw_icon(img, st["icon"], CARD_W / 2 if (CARD_W / 2 + ic / 2) < coin_left + 10 else PAD + ic / 2, ic_cy, ic, rgba(WHITE), 2.1, s)
+        ty = CAP_H + BAND_H - sh / 2
+        draw_spaced(ImageDraw.Draw(img), (PAD * s, ty * s - (asc + desc) / 2), set_label, f, rgba(WHITE), 0.10 * size * s)
+
+
 def render_card(card, lang, styles, scale):
     s = scale / 2 * SUPERSAMPLE           # design unit -> pixels while drawing
     W, H = round(CARD_W * s), round(CARD_H * s)
@@ -333,24 +511,9 @@ def render_card(card, lang, styles, scale):
     asc, desc = f.getmetrics()
     draw_spaced(d, (12 * s, (CAP_H * s - (asc + desc)) / 2), era_label, f, rgba(WHITE), 0.16 * LABEL_SIZE * s)
 
-    # set band: emblem + set name, centred
-    d.rectangle([0, CAP_H * s, W, (CAP_H + BAND_H) * s], fill=rgba(col))
-    fill_pattern(img, styles["patterns"][era["pattern"]], (0, CAP_H, CARD_W, BAND_H), 0.16, s)
-    f = font("bold", LABEL_SIZE * s)
-    asc, desc = f.getmetrics()
-    label_h = (asc + desc) / s
-    group_h = 26 + 3 + label_h
-    top = CAP_H + (BAND_H - group_h) / 2
-    sp = 0.14 * LABEL_SIZE * s
-    lw = text_width(set_label, f, sp)
-    # centred on the card, unless a long set name would run under the value coin:
-    # then the emblem and name slide left just enough to clear it
-    clear_x = CARD_W - COIN_RIGHT - COIN_D - 10
-    gx = min(CARD_W / 2, clear_x - lw / s / 2)
-    gx = max(gx, PAD + lw / s / 2)
-    draw_icon(img, st["icon"], gx, top + 13, 26, rgba(WHITE), 1.7, s)
+    # set band: emblem + set name
+    draw_set_band(img, st, era, set_label, styles, s)
     d = ImageDraw.Draw(img)
-    draw_spaced(d, (gx * s - lw / 2, (top + 29) * s), set_label, f, rgba(WHITE), sp)
 
     # value coin (soft shadow, white ring, set colour)
     cx = (CARD_W - COIN_RIGHT - COIN_D / 2) * s
@@ -387,11 +550,12 @@ def render_card(card, lang, styles, scale):
             y += rh + RIBBON_GAP
 
     # card text, shrunk if it would not fit
+    text = mark_timing(text)
     avail = CARD_H - BOTTOM_PAD - y
     size = TEXT_SIZE
     while True:
-        f, fi = font("regular", size * s), font("italic", size * s)
-        lines = wrap(text, f, (CARD_W - 2 * PAD) * s, fi)
+        f, fi, fb = font("regular", size * s), font("italic", size * s), font("bold", size * s)
+        lines = wrap(text, f, (CARD_W - 2 * PAD) * s, fi, fb)
         if len(lines) * size * TEXT_LH <= avail or size <= TEXT_MIN:
             break
         size -= 0.5
@@ -399,7 +563,7 @@ def render_card(card, lang, styles, scale):
         print(f"  ! text too long on '{name}' ({lang}): it overflows the card", file=sys.stderr)
     elif size < TEXT_SIZE:
         print(f"  - '{name}' ({lang}): text shrunk to {size}px to fit")
-    text_box(d, text, PAD * s, y * s, (CARD_W - 2 * PAD) * s, f, size * s, TEXT_LH, rgba(TEXT_INK), fi)
+    text_box(d, text, PAD * s, y * s, (CARD_W - 2 * PAD) * s, f, size * s, TEXT_LH, rgba(TEXT_INK), fi, fb)
 
     # rounded corners, then shrink to the final size
     mask = Image.new("L", img.size, 0)
@@ -544,9 +708,14 @@ def main():
     ap.add_argument("--scale", type=float, default=4, help="1 = 130 x 160, 4 = 520 x 640 (default)")
     ap.add_argument("--only", help="only cards whose name contains this text")
     ap.add_argument("--no-sheet", action="store_true", help="skip the overview image")
+    ap.add_argument("--set-style", choices=SET_STYLES, help="look of the set band (default: settings.json, else plaque-side)")
     ap.add_argument("--eras", help='CSV with only these eras, e.g. "egypt, aztec, japan" (images are still all drawn)')
     a = ap.parse_args()
 
+    global SET_STYLE, BAND_H, COIN_TOP
+    SET_STYLE = a.set_style or settings.get("set_style", "plaque-side")
+    BAND_H = BAND_H_FOR_STYLE.get(SET_STYLE, BAND_H)
+    COIN_TOP = CAP_H + BAND_H - 24
     build = settings["wip" if a.wip else "live"]
     if not a.input:
         a.input = build["cards"]

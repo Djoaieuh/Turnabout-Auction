@@ -1,5 +1,6 @@
 import type { Card } from "../cards/types.js";
 import type { CardState, ManualEntry, PlayerInput, SaleNode, SellInput } from "../engine/types.js";
+import { attachLabel, cardLabel, L, setLabel } from "../i18n.js";
 
 export interface UINode {
   uid: string;
@@ -40,7 +41,7 @@ export const newPlayer = (id: string): UIPlayer => ({
   mapPartsSoldBefore: 0, destroyedBefore: 0, choices: {}, manual: {},
 });
 
-export const initialState = (): UIState => ({ turn: 1, lang: "en", players: [newPlayer("You")] });
+export const initialState = (lang: "en" | "fr" = "en"): UIState => ({ turn: 1, lang, players: [newPlayer(lang === "fr" ? "Vous" : "You")] });
 
 export function toSellInput(s: UIState): SellInput {
   const node = (n: UINode): SaleNode => ({
@@ -103,16 +104,18 @@ export function canAttachTo(attachment: Card, target: Card): boolean {
 export function saleProblems(p: UIPlayer, catalog: Map<string, Card>): string[] {
   const out: string[] = [];
   const outerSets = new Set(p.sale.map((n) => effectiveCard(n, p.sale, catalog).set));
-  if (outerSets.size > 2) out.push(`Two-Set Rule: this sale has artefacts from ${outerSets.size} Sets (${[...outerSets].join(", ")}). Store or attach some, or remove them.`);
+  if (outerSets.size > 2) out.push(L(`Two-Set Rule: this sale has artefacts from ${outerSets.size} Sets (${[...outerSets].join(", ")}). Store or attach some, or remove them.`, `Règle des deux collections : cette vente contient des artéfacts de ${outerSets.size} collections (${[...outerSets].map((x) => setLabel(x)).join(", ")}). Stockez-en ou attachez-en, ou retirez-les.`));
   for (const { node, parent, how } of walk(p.sale)) {
     const c = catalog.get(node.card)!;
     if (how === "attached" && parent) {
       const target = effectiveCard(parent, p.sale, catalog);
-      if (!attachmentTarget(c)) out.push(`${c.name} has no Attachment keyword, so it can't be attached.`);
-      else if (!canAttachTo(c, target)) out.push(`${c.name} (Attachment: ${attachmentTarget(c)}) can't be attached to ${target.name}.`);
+      if (!attachmentTarget(c)) out.push(L(`${c.name} has no Attachment keyword, so it can't be attached.`, `${cardLabel(c)} n'a pas le mot-clé Accessoire, il ne peut donc pas être attaché.`));
+      else if (!canAttachTo(c, target)) out.push(L(`${c.name} (Attachment: ${attachmentTarget(c)}) can't be attached to ${target.name}.`, `${cardLabel(c)} (Accessoire : ${attachLabel(attachmentTarget(c)!)}) ne peut pas être attaché à ${cardLabel(target)}.`));
     }
-    if (node.stored.length > containerSize(c)) out.push(`${c.name} holds ${containerSize(c)}, not ${node.stored.length}.`);
-    if (node.card === "convincing_forgery" && !node.copies) out.push("Convincing Forgery: choose what it copies.");
+    if (how === "stored" && containerSize(effectiveCard(node, p.sale, catalog)) > 0) out.push(L(`${c.name} is a container, so it can't be stored inside another artefact.`, `${cardLabel(c)} est un réceptacle : il ne peut pas être stocké dans un autre artéfact.`));
+    if (node.attached.length > 1) out.push(L(`${c.name} can only have 1 attachment.`, `${cardLabel(c)} ne peut avoir qu'un seul accessoire.`));
+    if (node.stored.length > containerSize(c)) out.push(L(`${c.name} holds ${containerSize(c)}, not ${node.stored.length}.`, `${cardLabel(c)} contient ${containerSize(c)} artéfact${containerSize(c) > 1 ? "s" : ""}, pas ${node.stored.length}.`));
+    if (node.card === "convincing_forgery" && !node.copies) out.push(L(`${c.name}: choose what it copies.`, `${cardLabel(c)} : choisissez ce qu'il copie.`));
   }
   return out;
 }

@@ -9,10 +9,12 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync,
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
+import { strToU8, zipSync } from "fflate";
 import cardData from "../data/cards.json" with { type: "json" };
 import type { Card } from "../src/cards/types.js";
-import { act, createGame, join as joinGame, makeRules, RuleError, seatForToken, view } from "../src/game/rules.js";
+import { act, createGame, join as joinGame, makeRules, RuleError, seatForToken, upgrade, view } from "../src/game/rules.js";
 import type { Action, GameState } from "../src/game/types.js";
+import { exportTables, gameExport, README } from "../src/game/export.js";
 
 const root = resolve(import.meta.dirname, "..");
 const PORT = Number(process.env.PORT ?? 8080);
@@ -30,7 +32,7 @@ mkdirSync(GAMES_DIR, { recursive: true });
 for (const f of readdirSync(GAMES_DIR)) {
   if (!f.endsWith(".json")) continue;
   try {
-    const g = JSON.parse(readFileSync(join(GAMES_DIR, f), "utf8")) as GameState;
+    const g = upgrade(JSON.parse(readFileSync(join(GAMES_DIR, f), "utf8")) as GameState);
     games.set(g.id, g);
   } catch (e) {
     console.error(`Could not load ${f}:`, e);
@@ -42,6 +44,23 @@ function save(g: GameState) {
   const file = join(GAMES_DIR, `${g.id}.json`);
   writeFileSync(`${file}.tmp`, JSON.stringify(g));
   renameSync(`${file}.tmp`, file);
+}
+
+/** Finished games are kept for analysis in games/finished, even after a rematch reuses the table. */
+const FINISHED_DIR = join(GAMES_DIR, "finished");
+function archive(g: GameState) {
+  mkdirSync(FINISHED_DIR, { recursive: true });
+  const x = gameExport(g);
+  const stamp = (x.finishedAt ?? x.exportedAt).replace(/[-:]/g, "").slice(0, 13); // 20261130T1942
+  writeFileSync(join(FINISHED_DIR, `${stamp}-${g.id}.json`), JSON.stringify(x, null, 1));
+}
+
+/** The download at the end of a game: game.json, the CSV tables and a README, zipped. */
+function exportZip(g: GameState): Uint8Array {
+  const x = gameExport(g);
+  const files: Record<string, Uint8Array> = { "README.txt": strToU8(README), "game.json": strToU8(JSON.stringify(x, null, 1)) };
+  for (const [name, text] of Object.entries(exportTables([x], rules.catalog))) files[name] = strToU8(text);
+  return zipSync(files, { level: 6 });
 }
 
 // ---------------- HTTP ----------------
@@ -65,9 +84,9 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 100_000) throw new RuleError("Request too large.");
+    if (raw.length > 100_000) throw new RuleError({ en: "Request too large.", fr: "Requête trop volumineuse." });
   }
-  try { return raw ? JSON.parse(raw) : {}; } catch { throw new RuleError("Bad request."); }
+  try { return raw ? JSON.parse(raw) : {}; } catch { throw new RuleError({ en: "Bad request.", fr: "Requête invalide." }); }
 }
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L
@@ -102,10 +121,23 @@ const server = createServer(async (req, res) => {
       save(g);
       return send(res, 200, { id, seat: g.host, token });
     }
+    const ex = url.match(/^\/api\/games\/([A-Za-z0-9]+)\/export$/);
+    if (ex && req.method === "POST") {
+      const g = games.get(ex[1].toUpperCase());
+      if (!g) return send(res, 404, { error: "No game with that code.", fr: "Aucune partie avec ce code." });
+      const body = await readJson(req);
+      if (!seatForToken(g, String(body.token ?? ""))) return send(res, 403, { error: "Only players of this game can download it.", fr: "Seuls les joueurs de cette partie peuvent la télécharger." });
+      // hidden cards are in the export, so only once the game is over
+      if (g.phase !== "finished") return send(res, 400, { error: "The game data can be downloaded once the game is over.", fr: "Les données de la partie sont téléchargeables une fois la partie terminée." });
+      const zip = exportZip(g);
+      const name = `turnabout-${g.id}-${(gameExport(g).finishedAt ?? "").slice(0, 10)}.zip`;
+      res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": `attachment; filename="${name}"`, "Content-Length": zip.length });
+      return res.end(zip);
+    }
     const m = url.match(/^\/api\/games\/([A-Za-z0-9]+)(\/join)?$/);
     if (m) {
       const g = games.get(m[1].toUpperCase());
-      if (!g) return send(res, 404, { error: "No game with that code." });
+      if (!g) return send(res, 404, { error: "No game with that code.", fr: "Aucune partie avec ce code." });
       if (req.method === "GET" && !m[2]) return send(res, 200, { id: g.id, phase: g.phase, players: g.seats.map((s) => s.name), version: g.version });
       if (req.method === "POST" && m[2]) {
         const body = await readJson(req);
@@ -118,9 +150,9 @@ const server = createServer(async (req, res) => {
     if (url.startsWith("/api/")) return send(res, 404, { error: "Not found" });
     return serveStatic(req, res);
   } catch (e) {
-    if (e instanceof RuleError) return send(res, 400, { error: e.message });
+    if (e instanceof RuleError) return send(res, 400, { error: e.message, fr: e.fr });
     console.error(e);
-    return send(res, 500, { error: "Server error" });
+    return send(res, 500, { error: "Server error", fr: "Erreur du serveur" });
   }
 });
 
@@ -145,15 +177,15 @@ wss.on("connection", (ws, req) => {
   const origin = req.headers.origin;
   if (origin && !ALLOWED.includes("*") && !ALLOWED.includes(origin)) return ws.close(1008, "Origin not allowed");
   let me: { game: GameState; seat: string; entry: { ws: WebSocket; seat: string } } | null = null;
-  const error = (message: string) => ws.send(JSON.stringify({ t: "error", message }));
+  const error = (message: string, fr = message) => ws.send(JSON.stringify({ t: "error", message, fr }));
 
   ws.on("message", (raw) => {
     let msg: { t?: string; game?: string; token?: string; action?: Action };
-    try { msg = JSON.parse(String(raw)); } catch { return error("Bad message."); }
+    try { msg = JSON.parse(String(raw)); } catch { return error("Bad message.", "Message invalide."); }
 
     if (msg.t === "hello") {
       const g = games.get(String(msg.game ?? "").toUpperCase());
-      if (!g) return error("No game with that code.");
+      if (!g) return error("No game with that code.", "Aucune partie avec ce code.");
       const seat = seatForToken(g, String(msg.token ?? ""));
       if (!seat) return ws.send(JSON.stringify({ t: "unknownSeat" }));
       const entry = { ws, seat };
@@ -165,15 +197,19 @@ wss.on("connection", (ws, req) => {
     }
 
     if (msg.t === "act") {
-      if (!me) return error("Join the game first.");
+      if (!me) return error("Join the game first.", "Rejoignez d'abord la partie.");
       try {
+        const wasFinished = me.game.phase === "finished";
         act(rules, me.game, me.seat, msg.action as Action);
         save(me.game);
+        if (!wasFinished && me.game.phase === "finished") {
+          try { archive(me.game); } catch (e) { console.error("Could not archive the finished game:", e); }
+        }
         broadcast(me.game);
       } catch (e) {
-        if (e instanceof RuleError) return error(e.message);
+        if (e instanceof RuleError) return error(e.message, e.fr);
         console.error(e);
-        return error("Something went wrong on the server.");
+        return error("Something went wrong on the server.", "Un problème est survenu sur le serveur.");
       }
     }
   });

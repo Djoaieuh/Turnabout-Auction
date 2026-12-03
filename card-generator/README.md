@@ -88,6 +88,25 @@ Text between asterisks is drawn in *italics*. It's used for the small precisions
 | `--only TEXT` | Only cards whose English name contains TEXT, e.g. `--only "Serpent"` |
 | `--no-sheet` | Skip the overview images |
 | `--eras "egypt, aztec, japan"` | Make a CSV with only these eras (see "Only some eras" below). All images are still drawn |
+| `--set-style NAME` | Look of the Set band (see "Set band" below). Default: `plaque-side` |
+
+### Set band
+
+The band under the name shows the Set's logo and name. The default, `plaque-side`, draws a big logo on the left with the Set name in a white plaque next to it.
+
+To try another look, use `--set-style` or add `"set_style": "<name>"` to `settings.json`:
+
+| Style | Look |
+|---|---|
+| `plaque-side` | Big logo on the left, name in a white plaque beside it (default) |
+| `classic` | The original look: small logo and name on the band |
+| `bold` | Classic, with a bigger logo and name |
+| `lockup` | Logo on the left, big Set name beside it, like a header |
+| `plaque` | Small logo, name in a white plaque below it |
+| `plaque-xl` | Plaque, with a bigger logo |
+| `medallion` | Logo in a white disc, plaque beside it |
+| `plaque-tall` | Taller band with a big centred logo above the plaque (the text box gets a bit smaller) |
+| `strip` | Big logo, name on a darker strip along the bottom of the band |
 
 ## Input
 

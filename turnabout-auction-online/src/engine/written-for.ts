@@ -1,77 +1,77 @@
-// Hash of each card's English text + keyword when its handler was written (version 0.1).
+// Hash of each card's English text + keyword when its handler was last checked against it (version 0.2).
 // When Joe edits a card, its hash changes, the card shows as outdated and is entered by hand until the handler is
 // checked against the new text. Then update the handler and paste the new hash from data/cards.json here.
 export const writtenFor: Record<string, string> = {
   cleopatras_earring: "a6debbed9c44", // Cleopatra's Earring
-  cleopatras_crown: "c00f00925f2e", // Cleopatra's Crown
-  cleopatras_mirror: "e1e078cc0f23", // Cleopatra's Mirror
-  cleopatras_jewelry_box: "9ae1e3693e1f", // Cleopatra's Jewelry Box
-  cleopatras_pearls: "4e044fb7e5e5", // Cleopatra's Pearls
-  mummys_sarcophagus: "5773d5672f66", // Mummy's Sarcophagus
+  cleopatras_crown: "7287755b0603", // Cleopatra's Crown
+  cleopatras_mirror: "58b501efafdc", // Cleopatra's Mirror
+  cleopatras_jewelry_box: "b3fbae906c20", // Cleopatra's Jewelry Box
+  cleopatras_pearls: "ccfc85721be9", // Cleopatra's Pearls
+  mummys_sarcophagus: "97d2514df8a3", // Mummy's Sarcophagus
   mummys_collar: "02238150b633", // Mummy's Collar
-  cursed_scepter: "0ec56b7cc7f1", // Cursed Scepter
+  cursed_scepter: "e0469712e6c3", // Cursed Scepter
   mummys_mask: "3c6fad008855", // Mummy's Mask
-  ankh: "7936eabbf2ea", // Ankh
-  sun_disk: "2fb1d2a7f92d", // Sun Disk
-  crown_of_ra: "5b5086e48bca", // Crown of Ra
-  rising_sun_amulet: "184793c00a9f", // Rising Sun Amulet
-  lens_of_ra: "e7dbe275fe0e", // Lens of Ra
-  altar_of_ra: "bcafbe26e369", // Altar of Ra
-  treasure_map_part: "4797b1d120a9", // Treasure Map Part
+  ankh_of_osiris: "7936eabbf2ea", // Ankh of Osiris
+  sun_disk: "c847ee126b80", // Sun Disk
+  crown_of_ra: "4dc4d906c741", // Crown of Ra
+  golden_scarab: "23b014418179", // Golden Scarab
+  lens_of_ra: "43c7bc141288", // Lens of Ra
+  eye_of_ra: "30dfb6fca82d", // Eye of Ra
+  captain_kidds_map_piece: "cdae3f14adef", // Captain Kidd's Map Piece
   sealed_treasure_chest: "b6ec63d65407", // Sealed Treasure Chest
-  smugglers_account: "ef5ccde7e552", // Smuggler's Account
-  smugglers_commission: "5b8324f658d6", // Smuggler's Commission
-  loot_sack: "6d2c2e28a168", // Loot Sack
-  smuggling_crate: "4bcf4f01ce54", // Smuggling Crate
-  pile_of_doubloons: "f92b50aae343", // Pile of Doubloons
-  trading_manifest: "f7e47811ab2b", // Trading Manifest
-  customs_stamp: "1390e0a91768", // Customs Stamp
-  trading_crate: "9dba5ad63546", // Trading Crate
-  traded_cargo: "3600a6049993", // Traded Cargo
-  trade_charter: "8fba33a8b275", // Trade Charter
+  forged_royal_seal: "7f9b1a85e527", // Forged Royal Seal
+  smugglers_secret_map: "5b8324f658d6", // Smuggler's Secret Map
+  bottomless_rum_barrel: "6d2c2e28a168", // Bottomless Rum Barrel
+  hollow_statue: "4bcf4f01ce54", // Hollow Statue
+  royal_doubloons: "f92b50aae343", // Royal Doubloons
+  company_ledger: "f7e47811ab2b", // Company Ledger
+  royal_seal: "797cd220d929", // Royal Seal
+  golden_chest: "9dba5ad63546", // Golden Chest
+  exotic_vase: "3600a6049993", // Exotic Vase
+  merchants_globe: "4976f4e879da", // Merchant's Globe
   marble_bust: "e7d984dc7b81", // Marble Bust
   marble_head: "4c3e54518a98", // Marble Head
   marble_legs: "3f7ff8e1e75c", // Marble Legs
-  lyre: "1e5ca8ffaef9", // Lyre
-  flute: "af0b52603da1", // Flute
-  drum: "df15c1d654ec", // Drum
-  racing_chariot: "043f515a214b", // Racing Chariot
+  lyre_of_apollo: "66d8c1bcd941", // Lyre of Apollo
+  pans_flute: "4c211c2109ec", // Pan's Flute
+  satyrs_drum: "1330e4e5d6a1", // Satyr's Drum
+  champions_chariot: "043f515a214b", // Champion's Chariot
   hermess_sandals: "a878d542c634", // Hermes's Sandals
-  olympic_flame: "2720ff67d36a", // Olympic Flame
+  torch_of_olympia: "2720ff67d36a", // Torch of Olympia
   victors_crown: "07b2dfd21361", // Victor's Crown
-  golden_contract: "7aae4e1f7102", // Golden Contract
-  wine_jug: "9f68c75ddceb", // Wine Jug
-  gold_scale: "a8185d45fbc4", // Gold Scale
+  tablet_of_the_oracle: "7aae4e1f7102", // Tablet of the Oracle
+  dionysuss_wine_cup: "1210e1845edb", // Dionysus's Wine Cup
+  scales_of_themis: "a8185d45fbc4", // Scales of Themis
   midass_coin: "897ce3e2ba23", // Midas's Coin
   secret_scroll: "45b5f25b7ce9", // Secret Scroll
   shinobi_mask: "61cffd9d0c46", // Shinobi Mask
-  grappling_hook: "1dd636bef8bf", // Grappling Hook
-  smoke_bomb: "3871e11332d3", // Smoke Bomb
+  spymasters_mirror: "1dd636bef8bf", // Spymaster's Mirror
+  shadow_double: "3871e11332d3", // Shadow Double
   shadow_purse: "50ebb931e987", // Shadow Purse
-  spear_of_mercy: "a2f5fa8d914c", // Spear of Mercy
+  spear_of_mercy: "f054352b561e", // Spear of Mercy
   rearguard_banner: "35dbd856eff4", // Rearguard Banner
-  katana_stand: "bade22320ed1", // Katana Stand
+  emperors_katana_stand: "bade22320ed1", // Emperor's Katana Stand
   commanders_war_fan: "99ac290deb74", // Commander's War Fan
-  daruma_doll: "f4f717824acb", // Daruma Doll
-  temple_statue: "955ad3f60330", // Temple Statue
-  blessing_charm: "8c6fadd0a667", // Blessing Charm
+  golden_daruma: "f4f717824acb", // Golden Daruma
+  golden_buddha: "955ad3f60330", // Golden Buddha
+  sacred_prayer_beads: "8c6fadd0a667", // Sacred Prayer Beads
   pot_of_moderation: "b61c03c8d26c", // Pot of Moderation
-  balancing_stones: "673a92c3ca60", // Balancing Stones
+  yin_yang_medallion: "7747519aef82", // Yin-Yang Medallion
   temple_bell: "91bab5b223c4", // Temple Bell
-  obsidian_dagger: "759deee3bf7c", // Obsidian Dagger
-  offering_bowl: "f607bc509c39", // Offering Bowl
+  obsidian_dagger: "d3882716a7e0", // Obsidian Dagger
+  sacrificial_bowl: "f607bc509c39", // Sacrificial Bowl
   heart_of_obsidian: "c0264b3f3f61", // Heart of Obsidian
   omen_stone: "3f6caceba2ea", // Omen Stone
-  hungry_idol: "292b3071921b", // Hungry Idol
-  sealed_urn: "e46aa1269198", // Sealed Urn
-  eclipse_stone: "ffd169ce534e", // Eclipse Stone
+  devouring_idol: "292b3071921b", // Devouring Idol
+  emperors_sealed_urn: "4d3c7c646cf5", // Emperor's Sealed Urn
+  eclipse_stone: "723272e95d10", // Eclipse Stone
   calendar_stone: "18e02d9a1ca6", // Calendar Stone
-  ceremonial_torch: "fd0b3b82b087", // Ceremonial Torch
+  torch_of_the_last_day: "6b7832b6a3d8", // Torch of the Last Day
   prophetic_scroll: "c252d10a8bc7", // Prophetic Scroll
   mask_of_silence: "59bd858e7635", // Mask of Silence
-  jade_necklace: "688a9c9cd2cb", // Jade Necklace
+  necklace_of_quetzalcoatl: "366c11c7bb24", // Necklace of Quetzalcoatl
   serpent_locket: "3b983d92b6ed", // Serpent Locket
-  obsidian_skull: "47fd24dd2ef4", // Obsidian Skull
-  serpents_eye: "ab50d83bc347", // Serpent's Eye
-  convincing_forgery: "3bb7702749e7", // Convincing Forgery
+  obsidian_skull: "b86e42259ce0", // Obsidian Skull
+  serpents_eye: "97af584a82c4", // Serpent's Eye
+  convincing_forgery: "161d3697ae63", // Convincing Forgery
 };

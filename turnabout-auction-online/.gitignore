@@ -2,3 +2,4 @@ config.json
 dist/
 games/
 node_modules/
+analytics/

@@ -1,4 +1,4 @@
-# Rulings from Joe (2026-11-28)
+# Rulings from Joe (2026-11-28, updated for 0.2 on 2026-12-03)
 
 Answers to the pre-build questions, for game version 0.1. Each line that affects a calculation becomes a test in milestone 2. Joe's vault stays the source of truth: copy anything here that belongs in `Rules Audit.md`, and the vault wins if they ever disagree.
 
@@ -77,6 +77,24 @@ All 11 sample sales in `docs/sample-sales.md` were checked and confirmed by Joe 
 - **Undo:** placement until confirmed; trade offers until accepted; a locked sale until everyone has locked in. Reveals and accepted trades are final.
 - **Talking:** Discord alongside; the app has a simple text chat.
 - **Test data:** don't use the game records (they're pre-0.1). Ask Joe for agreed sales instead.
-- **Card art:** Joe provided card renders (`cards-wip/en`, `cards-wip/fr`). See the README for how the app uses them.
+- **Card art:** the app uses the finished renders in `cards` (`cards/en`, `cards/fr`). `cards-wip` is for testing and sandbox only; never use it.
 - **Hosting:** $0 a month, client on GitHub Pages under Joe's account. Repository name: `turnabout-auction-online` (suggested, not yet confirmed).
-- **Card source:** `Documents\Turnabout Auction - SANDBOX` is the 0.1 vault. `Documents\Turnabout Auction` is pre-0.1 and must not be imported.
+- **Card source:** the live vault, `Documents\Turnabout Auction` (the confirmed game), with its renders in `cards`. `Documents\Turnabout Auction - SANDBOX` is Joe's drafts (renders in `cards-wip`); the game never reads it. (Until 1 Dec 2026 the game read the sandbox, back when the live vault was older than 0.1.)
+
+## Version 0.2 (from Changelog.md and the 0.2 rulebook, 2026-12-03)
+
+0.2 replaces the 0.1 order of resolution above. Card names in the sections above are the 0.1 names (Altar of Ra is now Eye of Ra, Treasure Map Part is Captain Kidd's Map Piece, and so on; see the Changelog's *Renamed* list).
+
+- **Order of resolution:** Step 1, before unveiling: the sale, what's stored and attached, what a Forgery copies, and the *Before unveiling* choices, made in secret. Artefacts set aside from the hand (Obsidian Dagger, Torch of the Last Day) leave it there; the Yin-Yang Medallion's swap happens now. Step 2, on unveiling: Eye of Ra first, for every player; then each player's own *On unveiling* effects in the order they choose; then the set-aside artefacts are destroyed. Step 3: base value changes (Serpent Locket), then conditions, then sell values. After the sale: Spear of Mercy, Emperor's Sealed Urn.
+- **Conditions are checked once the unveiling is over**, after everything destroyed before or during it. Those destroyed artefacts count as destroyed this turn (Devouring Idol, Heart of Obsidian).
+- **Every gain is separate.** "Again" and "another" are a second gain (Cleopatra's Crown, Pearls and Mirror, Sun Disk). Cleopatra's Jewelry Box gives a stored artefact +20 per gain from another artefact. **"X more" is a second gain too** (Smuggler's Secret Map, Secret Scroll, Scales of Themis; Joe, 3 Dec). Losses aren't gains; Royal Doubloons' 4 units each react.
+- **Eye of Ra:** each player picks the sold artefact they destroy (the lowest base value if they don't). It no longer counts as sold (Map Pieces sold, counts, conditions). Gold is 2× its base value after the Yin-Yang Medallion's swap, which is chosen and done before unveiling for that reason (Joe, 3 Dec). Every Eye of Ra on the table triggers, even one another Eye destroyed (Joe, 3 Dec).
+- **Lens of Ra:** highest base value in each sale after base value changes; Royal Doubloons are 4 artefacts of 10. Two Lenses each multiply. Its "If" (Egyptian) counts once per sale it looks at, like Midas's Coin.
+- **Obsidian Dagger / Torch of the Last Day:** optional. If the Dagger (or Torch) is destroyed at the unveiling (Eye of Ra), its set-aside artefacts are not destroyed (Joe, 3 Dec): they go back to the hand, where an Obsidian Skull can still destroy them, and there's no bonus. The Torch needs the last turn (or your own Eclipse Stone).
+- **Yin-Yang Medallion:** the pair is chosen and swapped before unveiling, so the Eye of Ra and everything after it see the swapped values.
+- **Spear of Mercy:** least gold once every player has been paid (sale and other gold), before any *After the sale* effect: several Spears and the Sealed Urn don't change who has the least (Joe, 3 Dec). A tie including the Spear's owner goes to the owner; otherwise the owner chooses.
+- **Serpent's Eye:** caps only the gold from your sale; Eye of Ra and Spear of Mercy gold isn't capped.
+- **Captain Kidd's Map Piece:** every other Map Piece sold this game, the ones in the same sale included (3 together, none before: 120 each).
+- **Necklace of Quetzalcoatl:** at the end of next turn's draw phase, after everyone has placed their cards, even if you couldn't draw. It counts for the Devouring Idol.
+- **Emperor's Sealed Urn:** two conditions ("last turn", "still in your hand"); a sold Urn meets at most the first.
+- **Containers and attachments:** a container can't be stored inside another; an artefact has at most 1 attachment. Checked when you confirm your sale.

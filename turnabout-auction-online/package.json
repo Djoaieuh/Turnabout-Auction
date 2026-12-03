@@ -13,7 +13,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "start": "vite build && tsx server/index.ts",
+    "start": "tsx scripts/sync-art.ts && vite build && tsx server/index.ts",
+    "sync-art": "tsx scripts/sync-art.ts",
+    "export-games": "tsx scripts/export-games.ts",
     "server": "tsx watch server/index.ts"
   },
   "author": "",
@@ -30,6 +32,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "fflate": "^0.8.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "ws": "^8.23.1",

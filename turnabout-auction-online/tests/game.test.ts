@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Card } from "../src/cards/types.js";
 import { act, createGame, join, makeRules, RuleError, view, type Rules } from "../src/game/rules.js";
 import type { GameState } from "../src/game/types.js";
@@ -174,20 +174,77 @@ describe("selling", () => {
     expect(g.winners).toEqual(seats.filter((s) => g.players[s].gold === best));
   });
 
-  it("Treasure Map Parts sold on earlier turns count on later turns", () => {
+  it("Map Pieces sold on earlier turns count on later turns", () => {
     const { r, g } = threePlayers();
     g.players.p1.mapPartsSold = 0;
     placeAll(r, g);
     doneAll(r, g);
     // give p1 two Map Parts from the deck by hand, sell them, confirm
-    const maps = g.deck.filter((c) => c.card === "treasure_map_part").slice(0, 2);
+    const maps = g.deck.filter((c) => c.card === "captain_kidds_map_piece").slice(0, 2);
     g.deck = g.deck.filter((c) => !maps.includes(c));
     g.players.p1.display.push(...maps);
     act(r, g, "p1", { type: "setSale", sale: maps.map((m) => ({ uid: m.uid, card: m.card })), facts: { firstTrade: false, tradedWith: [], trades: 0 } });
     for (const s of seats) act(r, g, s, { type: "lock", locked: true });
-    expect(view(r, g, "p1").results!.players[0].saleTotal).toBe(40 + 80);
+    expect(view(r, g, "p1").results!.players[0].saleTotal).toBe(80 + 80); // each counts the other one in the same sale
     for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
     expect(g.players.p1.mapPartsSold).toBe(2);
+  });
+});
+
+describe("0.2: choices before and on unveiling", () => {
+  const facts = { firstTrade: false, tradedWith: [], trades: 0 };
+  /** Moves the first copy of each card id from the deck to the player's display. */
+  const take = (g: GameState, seat: string, ...ids: string[]) => ids.map((id) => {
+    const k = g.deck.findIndex((c) => c.card === id);
+    const [c] = k >= 0 ? g.deck.splice(k, 1) : [{ uid: `x${Math.random()}`, card: id }];
+    g.players[seat].display.push(c);
+    return c;
+  });
+  /** A game in its selling phase. */
+  const start = () => { const { r, g } = threePlayers(); placeAll(r, g); doneAll(r, g); return { r, g }; };
+
+  it("the Obsidian Dagger's artefact is chosen secretly with the sale, set aside and destroyed", () => {
+    const { r, g } = start();
+    const [dagger, lyre] = take(g, "p1", "obsidian_dagger", "lyre_of_apollo");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: dagger.uid, card: dagger.card }], facts, secret: { [dagger.uid]: dagger.uid } });
+    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/from your hand that you aren't selling/);
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: dagger.uid, card: dagger.card }], facts, secret: { [dagger.uid]: lyre.uid } });
+    expect(view(r, g, "p2").mine.secret).toEqual({}); // only the seller sees it
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    const mine = view(r, g, "p1").results!.players.find((p) => p.id === "p1")!;
+    expect(mine.destroyed).toMatchObject([{ uid: lyre.uid, from: "setAside", by: "Obsidian Dagger" }]);
+    expect(mine.units[0].value).toBe(50);
+    for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
+    expect([...g.players.p1.reserve, ...g.players.p1.display].some((c) => c.uid === lyre.uid)).toBe(false);
+    expect(g.discard.some((c) => c.uid === lyre.uid)).toBe(true);
+  });
+  it("Torch of the Last Day can only set cards aside on the last turn", () => {
+    const { r, g } = start();
+    const [torch, lyre] = take(g, "p1", "torch_of_the_last_day", "lyre_of_apollo");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: torch.uid, card: torch.card }], facts, secret: { [torch.uid]: [lyre.uid] } });
+    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/only works on the last turn/);
+  });
+  it("a container can't be stored in a container, and an artefact has at most 1 attachment", () => {
+    const { r, g } = start();
+    const [chest, box, s1, s2, bust] = take(g, "p1", "golden_chest", "cleopatras_jewelry_box", "prophetic_scroll", "prophetic_scroll", "marble_bust");
+    const n = (c: { uid: string; card: string }) => ({ uid: c.uid, card: c.card });
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(chest), stored: [n(box)] }], facts });
+    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/container/);
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(bust), attached: [n(s1), n(s2)] }], facts });
+    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/1 attachment/);
+  });
+  it("Eye of Ra: every player picks what they destroy once the sales are unveiled", () => {
+    const { r, g } = start();
+    const [eye] = take(g, "p1", "eye_of_ra");
+    const [bust, head] = take(g, "p2", "marble_bust", "marble_head");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: eye.uid, card: eye.card }], facts });
+    act(r, g, "p2", { type: "setSale", sale: [{ uid: bust.uid, card: bust.card }, { uid: head.uid, card: head.card }], facts });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    const p2 = () => view(r, g, "p2").results!.players.find((p) => p.id === "p2")!;
+    expect(p2().prompts.map((x) => x.uid)).toEqual([`eye:${eye.uid}`]);
+    act(r, g, "p2", { type: "setChoices", choices: { [`eye:${eye.uid}`]: head.uid }, manual: {} });
+    expect(p2().units.map((u) => u.name)).toEqual(["Marble Bust"]);
+    expect(p2().gold).toEqual([{ source: "Eye of Ra (Marble Head destroyed)", amount: 100 }]);
   });
 });
 
@@ -205,5 +262,342 @@ describe("manual tools", () => {
     placeAll(r, g);
     act(r, g, "p1", { type: "manual", tool: { kind: "destroy", uid: g.players.p1.display[0].uid }, reason: "Jade Necklace" });
     expect(g.players.p1.destroyedThisTurn).toBe(1);
+  });
+});
+
+describe("in-game trading", () => {
+  const ready = () => {
+    const { r, g } = threePlayers();
+    act(r, g, "p1", { type: "place", reserve: g.players.p1.drawn.slice(0, 2).map((c) => c.uid) });
+    act(r, g, "p2", { type: "place", reserve: g.players.p2.drawn.slice(0, 2).map((c) => c.uid) });
+    act(r, g, "p3", { type: "place", reserve: [] });
+    return { r, g, a: g.players.p1, b: g.players.p2, c: g.players.p3 };
+  };
+
+  it("swaps everything at once: face up to display, face down to reserve, gold both ways, commission to both", () => {
+    const { r, g, a, b } = ready();
+    const up = a.display[0], down = a.reserve[0], want = b.display[0];
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [up.uid], reserve: [down.uid], gold: 50 }, ask: { display: [want.uid], gold: 0 }, note: "trust me" });
+    const o = g.offers[0];
+    // the receiver only sees how many face-down cards are offered
+    const seen = view(r, g, "p2").offers[0];
+    expect(seen.give.reserve).toEqual([]);
+    expect(seen.give.reserveCount).toBe(1);
+    expect(JSON.stringify(view(r, g, "p2"))).not.toContain(down.uid);
+    act(r, g, "p2", { type: "acceptOffer", id: o.id });
+    expect(b.display.map((c) => c.uid)).toContain(up.uid);
+    expect(b.reserve.map((c) => c.uid)).toContain(down.uid);
+    expect(a.display.map((c) => c.uid)).toContain(want.uid);
+    expect(a.gold).toBe(200 - 50 + 50);
+    expect(b.gold).toBe(200 + 50 + 50);
+    expect(g.firstTrade).toMatchObject({ a: "p1", b: "p2", amount: 50 });
+    expect(a.facts).toEqual({ firstTrade: true, tradedWith: ["p2"], trades: 1 });
+    expect(b.history[up.uid]).toMatchObject({ byTrade: true });
+    expect(g.trades[0]).toMatchObject({ first: true, commission: 50, aGave: { faceDown: 1, gold: 50 }, bGave: { faceDown: 0, gold: 0 } });
+    expect(g.log.at(-1)!.text).toMatch(/First trade of the turn: \+50 gold each/);
+  });
+
+  it("only the first trade of the turn pays the commission", () => {
+    const { r, g, a, c } = ready();
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0 } });
+    act(r, g, "p2", { type: "acceptOffer", id: g.offers[0].id });
+    act(r, g, "p3", { type: "offer", to: "p1", give: { display: [c.display[0].uid], reserve: [], gold: 0 }, ask: { display: [], gold: 5 } });
+    act(r, g, "p1", { type: "acceptOffer", id: g.offers[1].id });
+    expect(g.trades[1]).toMatchObject({ first: false, commission: 0 });
+    expect(a.facts.trades).toBe(2);
+    expect(a.facts.tradedWith.sort()).toEqual(["p2", "p3"]);
+  });
+
+  it("refuses face-down cards into a full reserve, and voids offers whose cards moved", () => {
+    const { r, g, a, b } = ready();
+    // fill p2's reserve to 4 by moving display cards there by hand
+    act(r, g, "p2", { type: "manual", tool: { kind: "moveCard", uid: b.display[0].uid, to: "reserve" }, reason: "test" });
+    act(r, g, "p2", { type: "manual", tool: { kind: "moveCard", uid: b.display[0].uid, to: "reserve" }, reason: "test" });
+    expect(b.reserve.length).toBe(4);
+    expect(() => act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [a.reserve[0].uid], gold: 0 }, ask: { display: [], gold: 0 } })).toThrow(/reserve would hold more than 4/);
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [a.display[0].uid], reserve: [], gold: 0 }, ask: { display: [], gold: 0 } });
+    act(r, g, "p1", { type: "offer", to: "p3", give: { display: [a.display[0].uid], reserve: [], gold: 0 }, ask: { display: [], gold: 0 } });
+    act(r, g, "p2", { type: "acceptOffer", id: g.offers[0].id });
+    expect(g.offers[1]).toMatchObject({ status: "void" });
+  });
+
+  it("counter, decline and cancel; open offers are cancelled when trading ends", () => {
+    const { r, g, a, b } = ready();
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 30 }, ask: { display: [b.display[0].uid], gold: 0 } });
+    act(r, g, "p2", { type: "offer", to: "p1", give: { display: [b.display[0].uid], reserve: [], gold: 0 }, ask: { display: [], gold: 60 }, counterOf: g.offers[0].id });
+    expect(g.offers[0]).toMatchObject({ status: "declined", reason: "Countered." });
+    expect(() => act(r, g, "p2", { type: "cancelOffer", id: g.offers[0].id })).toThrow();
+    act(r, g, "p1", { type: "declineOffer", id: g.offers[1].id });
+    act(r, g, "p1", { type: "offer", to: "p3", give: { display: [a.display[0].uid], reserve: [], gold: 0 }, ask: { display: [], gold: 0 } });
+    doneAll(r, g);
+    expect(g.phase).toBe("sell");
+    expect(g.offers[2]).toMatchObject({ status: "cancelled", reason: "Trading ended." });
+  });
+
+  it("you can offer reserve cards face down but never ask for them", () => {
+    const { r, g, b } = ready();
+    expect(() => act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 10 }, ask: { display: [b.reserve[0].uid], gold: 0 } })).toThrow(/only ask for cards on display/);
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0, reserveCount: 2 } as never });
+    expect(g.offers.at(-1)!.ask).toEqual({ display: [], gold: 0 });
+  });
+
+  it("after a decline the proposer waits 15 seconds before proposing to that player again", () => {
+    vi.useFakeTimers();
+    try {
+      const { r, g } = ready();
+      const offer = (from: string, to: string) => act(r, g, from, { type: "offer", to, give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0 } });
+      offer("p1", "p2");
+      act(r, g, "p2", { type: "declineOffer", id: g.offers.at(-1)!.id });
+      expect(() => offer("p1", "p2")).toThrow(/propose again in 15 s/);
+      expect(view(r, g, "p1").offerCooldown).toEqual({ p2: 15000 });
+      offer("p1", "p3"); // other players are fine
+      offer("p2", "p1"); // and the decliner can still propose
+      vi.advanceTimersByTime(14_000);
+      expect(() => offer("p1", "p2")).toThrow(/in 1 s/);
+      vi.advanceTimersByTime(1_000);
+      offer("p1", "p2");
+      expect(view(r, g, "p1").offerCooldown).toEqual({});
+      // cancelling or countering doesn't start a cooldown
+      act(r, g, "p2", { type: "offer", to: "p1", give: { display: [], reserve: [], gold: 5 }, ask: { display: [], gold: 0 }, counterOf: g.offers.at(-1)!.id });
+      offer("p1", "p2");
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("a sale uses the trades the server saw, not what the client says", () => {
+    const { r, g, a } = ready();
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0 } });
+    act(r, g, "p2", { type: "acceptOffer", id: g.offers[0].id });
+    doneAll(r, g);
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: a.display[0].uid, card: a.display[0].card }], facts: { firstTrade: false, tradedWith: [], trades: 0 } });
+    expect(a.facts).toEqual({ firstTrade: true, tradedWith: ["p2"], trades: 1 });
+  });
+});
+
+describe("abilities during trading and next-turn draws", () => {
+  const give = (g: GameState, seat: string, card: string, zone: "reserve" | "display") => {
+    const c = { uid: `x${g.nextUid++}`, card };
+    g.players[seat][zone].push(c);
+    return c;
+  };
+  const toTrade = () => { const { r, g } = threePlayers(); placeAll(r, g); return { r, g }; };
+
+  it("Sealed Treasure Chest: destroy it, then place the new card", () => {
+    const { r, g } = toTrade();
+    const chest = give(g, "p1", "sealed_treasure_chest", "display");
+    act(r, g, "p1", { type: "ability", uid: chest.uid });
+    expect(g.discard.at(-1)).toEqual(chest);
+    const q = g.players.p1.pending[0];
+    expect(q.kind).toBe("place");
+    expect(() => act(r, g, "p1", { type: "doneTrading", done: true })).toThrow(/answer/);
+    act(r, g, "p1", { type: "resolve", id: q.id, reserve: [] });
+    expect(g.players.p1.pending).toEqual([]);
+  });
+
+  it("Omen Stone keeps one of three on display and destroys the other two", () => {
+    const { r, g } = toTrade();
+    const stone = give(g, "p1", "omen_stone", "display");
+    const before = g.discard.length;
+    act(r, g, "p1", { type: "ability", uid: stone.uid });
+    const q = g.players.p1.pending[0] as Extract<GameState["players"][string]["pending"][number], { kind: "keepOne" }>;
+    act(r, g, "p1", { type: "resolve", id: q.id, uid: q.cards[1].uid });
+    expect(g.players.p1.display.at(-1)!.uid).toBe(q.cards[1].uid);
+    expect(g.discard.length).toBe(before + 3);
+  });
+
+  it("Grappling Hook makes every other player with a reserve reveal one", () => {
+    const { r, g } = toTrade();
+    const hook = give(g, "p1", "spymasters_mirror", "reserve");
+    const theirs = give(g, "p2", "lyre_of_apollo", "reserve");
+    act(r, g, "p1", { type: "ability", uid: hook.uid });
+    expect(g.players.p1.display.map((c) => c.uid)).toContain(hook.uid);
+    const q = g.players.p2.pending[0];
+    expect(q.kind).toBe("revealOne");
+    expect(g.players.p3.pending).toEqual([]); // empty reserve: nothing to reveal
+    act(r, g, "p2", { type: "resolve", id: q.id, uid: theirs.uid });
+    expect(g.players.p2.history[theirs.uid].revealedTurn).toBe(1);
+  });
+
+  it("Shadow Purse steals the First Trade Commission from one of the two players", () => {
+    const { r, g } = toTrade();
+    const purse = give(g, "p3", "shadow_purse", "reserve");
+    expect(() => act(r, g, "p3", { type: "ability", uid: purse.uid, target: "p1" })).toThrow(/first trade/);
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0 } });
+    act(r, g, "p2", { type: "acceptOffer", id: g.offers[0].id });
+    const p1 = g.players.p1.gold, p3 = g.players.p3.gold;
+    act(r, g, "p3", { type: "ability", uid: purse.uid, target: "p1" });
+    expect(g.players.p1.gold).toBe(p1 - 50);
+    expect(g.players.p3.gold).toBe(p3 + 50);
+    expect(() => act(r, g, "p3", { type: "ability", uid: purse.uid, target: "p2" })).toThrow();
+  });
+
+  it("Mummy's Mask destroys itself when it's put on display", () => {
+    const { r, g } = toTrade();
+    const mask = give(g, "p1", "mummys_mask", "reserve");
+    act(r, g, "p1", { type: "reveal", uid: mask.uid });
+    expect(g.players.p1.display.map((c) => c.uid)).not.toContain(mask.uid);
+    expect(g.discard.at(-1)).toEqual(mask);
+  });
+
+  it("next-turn effects change the draw: extra and none", () => {
+    const { r, g } = threePlayers();
+    placeAll(r, g); doneAll(r, g);
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    g.nextDraw = { extra: { p2: 2 }, none: { p3: true }, exactly: null, destroyAfterDraw: {} };
+    for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
+    expect(g.turn).toBe(2);
+    expect(g.players.p3.drawn.length).toBe(0); // can't draw
+    expect(g.players.p2.drawn.length).toBe(2); // full hand of 9, plus 2 extra
+  });
+  it("Necklace of Quetzalcoatl: destroy 2 at the end of the draw phase, after placing, even without drawing", () => {
+    const { r, g } = threePlayers();
+    placeAll(r, g); doneAll(r, g);
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    g.nextDraw = { extra: {}, none: { p1: true }, exactly: null, destroyAfterDraw: { p1: 2 } };
+    for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
+    const p1 = g.players.p1;
+    expect([p1.drawn.length, p1.pending.length, p1.placed]).toEqual([0, 0, true]); // nothing to place yet
+    act(r, g, "p2", { type: "place", reserve: [] });
+    act(r, g, "p3", { type: "place", reserve: [] });
+    expect(g.phase).toBe("draw"); // the draw phase ends with the Necklace
+    expect(p1.pending[0]).toMatchObject({ kind: "destroy", count: 2 });
+    expect(() => act(r, g, "p2", { type: "unplace" })).toThrow(/already placed/);
+    act(r, g, "p1", { type: "resolve", id: p1.pending[0].id, uids: [p1.display[0].uid, p1.display[1].uid] });
+    expect([p1.display.length, p1.destroyedThisTurn, g.phase]).toEqual([7, 2, "trade"]);
+  });
+
+  it("the engine reports next-turn draws in a form the table can apply", () => {
+    const { r, g } = threePlayers();
+    placeAll(r, g); doneAll(r, g);
+    const sc = give(g, "p1", "cursed_scepter", "display");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: sc.uid, card: sc.card }] });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
+    expect(g.turn).toBe(2);
+    const sizes = seats.map((s) => g.players[s].drawn.length + g.players[s].reserve.length + g.players[s].display.length);
+    expect(sizes).toEqual([9, 10, 10]);
+  });
+
+  it("rematch puts the same players back in the lobby", () => {
+    const { r, g } = threePlayers();
+    (g as { phase: string }).phase = "finished";
+    act(r, g, "p1", { type: "rematch" });
+    expect(g.phase).toBe("lobby");
+    expect(Object.values(g.players).map((p) => p.gold)).toEqual([200, 200, 200]);
+    expect(g.seats.map((s) => s.name)).toEqual(["Djo", "Ry", "Clo"]);
+  });
+});
+
+describe("French", () => {
+  it("writes the log, refusals, offer reasons and sale results in both languages", () => {
+    const { r, g } = threePlayers();
+    placeAll(r, g);
+    expect(g.log.at(-1)).toMatchObject({ text: "Trading phase.", fr: "Phase d'échange." });
+    try {
+      act(r, g, "p1", { type: "offer", to: "p1", give: { display: [], reserve: [], gold: 0 }, ask: { display: [], gold: 0 } });
+      throw new Error("should have been refused");
+    } catch (e) {
+      expect(e).toBeInstanceOf(RuleError);
+      expect((e as RuleError).message).toBe("Choose another player.");
+      expect((e as RuleError).fr).toBe("Choisissez un autre joueur.");
+    }
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0 } });
+    doneAll(r, g);
+    expect(g.offers[0]).toMatchObject({ status: "cancelled", reason: "Trading ended.", reasonFr: "La phase d'échange est terminée." });
+    const a = g.players.p1;
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: a.display[0].uid, card: a.display[0].card }] });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    const v = view(r, g, "p1");
+    const en = v.results!.players[0].units[0].line, fr = v.resultsFr!.players[0].units[0].line;
+    expect(en).toMatch(/^Base \d+/);
+    expect(fr).toMatch(/^Base \d+/);
+    expect(v.resultsFr!.players[0].units[0].name).toBe(cards.find((c) => c.id === a.display[0].card)!.fr.name);
+    // everything French that the server wrote this game, with no English left in it
+    for (const e of g.log.filter((x) => x.kind === "game")) expect(e.fr, e.text).not.toMatch(/\b(the|and|draws|joined|phase\.)\b/);
+  });
+});
+
+describe("game data export", () => {
+  it("records the whole game and turns it into tables", async () => {
+    const { gameExport, exportTables } = await import("../src/game/export.js");
+    const { r, g } = threePlayers();
+    for (let turn = 1; turn <= 5; turn++) {
+      for (const s of seats) {
+        const p = g.players[s];
+        for (const q of [...p.pending]) if (q.kind === "destroy") act(r, g, s, { type: "resolve", id: q.id, uids: [...p.drawn, ...p.display].slice(0, q.count).map((c) => c.uid) });
+        // keep one card face down so it can be traded
+        act(r, g, s, { type: "place", reserve: p.reserve.length < 4 && p.drawn.length ? [p.drawn[0].uid] : [] });
+      }
+      if (turn === 1) {
+        const a = g.players.p1, b = g.players.p2;
+        act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [a.reserve[0].uid], gold: 0 }, ask: { display: [b.display[0].uid], gold: 0 } });
+        const hidden = a.reserve[0].card;
+        act(r, g, "p2", { type: "acceptOffer", id: g.offers[0].id });
+        act(r, g, "p3", { type: "offer", to: "p1", give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0 } });
+        act(r, g, "p1", { type: "declineOffer", id: g.offers[1].id });
+        expect(g.events.find((e) => e.type === "trade")!.data).toMatchObject({ aGave: { faceDown: [hidden] } });
+        // hidden cards never reach the players during the game
+        expect(JSON.stringify(view(r, g, "p3"))).not.toContain('"faceDown":["');
+      }
+      doneAll(r, g);
+      for (const s of seats) {
+        const p = g.players[s];
+        const c = p.display.find((x) => x.card !== "convincing_forgery");
+        if (c) act(r, g, s, { type: "setSale", sale: [{ uid: c.uid, card: c.card }] });
+        act(r, g, s, { type: "lock", locked: true });
+      }
+      for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
+    }
+    expect(g.phase).toBe("finished");
+    const types = new Set(g.events.map((e) => e.type));
+    for (const t of ["game_start", "turn_start", "placed", "offer", "offer_closed", "trade", "sale", "game_end"]) expect(types, t).toContain(t);
+
+    const x = gameExport(g);
+    expect(x.players).toHaveLength(3);
+    expect(x.players.filter((p) => p.winner).length).toBeGreaterThan(0);
+    const tables = exportTables([x], r.catalog);
+    const rows = (name: string) => tables[name].replace(/^﻿/, "").trim().split("\r\n");
+    expect(rows("players.csv")).toHaveLength(4);
+    expect(rows("turns.csv")).toHaveLength(1 + 5 * 3);
+    expect(rows("sales.csv").length - 1).toBe(g.events.filter((e) => e.type === "sale").reduce((n, e) => n + (e.data.units as unknown[]).length, 0));
+    expect(rows("trades.csv")).toHaveLength(2);
+    expect(rows("offers.csv")[0]).toContain("outcome");
+    expect(tables["offers.csv"]).toContain(",accepted,");
+    expect(tables["offers.csv"]).toContain(",declined,");
+    expect(rows("draws.csv").length).toBeGreaterThan(27);
+    expect(rows("sales.csv")[0]).toBe("game,turn,seat,name,card,card_name,set,copied_by,base,value,gain,fixed,flat_bonus,multiplier,modifiers");
+  });
+});
+
+describe("spectating", () => {
+  it("lets the owner watch instead of play, seeing everything", () => {
+    const r = makeRules(cards, data.version, seeded(7));
+    const g = createGame(r, "G2", "Djo", "t1");
+    for (const [n, t] of [["Ry", "t2"], ["Clo", "t3"], ["Elias", "t4"]]) join(g, n, t);
+    expect(() => act(r, g, "p2", { type: "spectate", on: true })).toThrow(/Only the player who created/);
+    act(r, g, "p1", { type: "spectate", on: true });
+    // three players need four Eras: the spectator doesn't count
+    act(r, g, "p1", { type: "setEras", eras: ["Egyptian", "Pirate", "Ancient Greece", "Feudal Japan"] });
+    act(r, g, "p1", { type: "start" });
+    expect(g.players.p1.drawn).toHaveLength(0);
+    expect(g.players.p2.drawn.length).toBeGreaterThan(0);
+    expect(() => act(r, g, "p1", { type: "place", reserve: [] })).toThrow(RuleError);
+    expect(() => act(r, g, "p1", { type: "spectate", on: false })).toThrow(RuleError); // only in the lobby
+
+    const v = view(r, g, "p1");
+    expect(v.spectating).toBe(true);
+    expect(v.players.map((p) => p.seat)).toEqual(["p2", "p3", "p4"]);
+    expect(v.spectators).toEqual([{ seat: "p1", name: "Djo" }]);
+    expect(v.everyone!.map((p) => p.drawn.length)).toEqual(v.players.map((p) => p.drawnCount));
+    expect(view(r, g, "p2").everyone).toBeUndefined();
+
+    for (const s of ["p2", "p3", "p4"]) act(r, g, s, { type: "place", reserve: [g.players[s].drawn[0].uid] });
+    expect(g.phase).toBe("trade");
+    expect(() => act(r, g, "p2", { type: "offer", to: "p1", give: { display: [], reserve: [], gold: 10 }, ask: { display: [], gold: 0 } })).toThrow(/No such player/);
+    act(r, g, "p2", { type: "offer", to: "p3", give: { display: [], reserve: [g.players.p2.reserve[0].uid], gold: 0 }, ask: { display: [], gold: 0 } });
+    // the spectator sees the offer and which face-down card it is; the other player doesn't see it at all
+    expect(view(r, g, "p1").offers[0].give.reserve).toEqual([g.players.p2.reserve[0].uid]);
+    expect(view(r, g, "p4").offers).toHaveLength(0);
+    act(r, g, "p1", { type: "chat", text: "nice" });
+    expect(g.log.at(-1)!.text).toBe("Djo: nice");
   });
 });
