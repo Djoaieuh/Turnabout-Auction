@@ -4,12 +4,14 @@
 //
 //   npm start                 serves the built client from dist/ and the game on one port
 //   PORT=8080 GAMES_DIR=./games ALLOWED_ORIGINS=https://you.github.io npm start
+//   DATABASE_URL=postgres://… npm start    keeps the saved games in a Postgres database instead of files
 import { randomBytes, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize, resolve } from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import { strToU8, zipSync } from "fflate";
+import { openStorage } from "./storage.js";
 import cardData from "../data/cards.json" with { type: "json" };
 import type { Card } from "../src/cards/types.js";
 import { act, createGame, join as joinGame, makeRules, RuleError, seatForToken, upgrade, view } from "../src/game/rules.js";
@@ -28,31 +30,24 @@ const sockets = new Map<string, Set<{ ws: WebSocket; seat: string }>>();
 
 // ---------------- saving ----------------
 
-mkdirSync(GAMES_DIR, { recursive: true });
-for (const f of readdirSync(GAMES_DIR)) {
-  if (!f.endsWith(".json")) continue;
+const storage = openStorage(GAMES_DIR);
+for (const saved of await storage.loadAll()) {
   try {
-    const g = upgrade(JSON.parse(readFileSync(join(GAMES_DIR, f), "utf8")) as GameState);
+    const g = upgrade(saved);
     games.set(g.id, g);
   } catch (e) {
-    console.error(`Could not load ${f}:`, e);
+    console.error(`Could not load game ${(saved as { id?: string }).id ?? "?"}:`, e);
   }
 }
-console.log(`Loaded ${games.size} saved game(s) from ${GAMES_DIR}`);
+console.log(`Loaded ${games.size} saved game(s) from ${storage.where}`);
 
-function save(g: GameState) {
-  const file = join(GAMES_DIR, `${g.id}.json`);
-  writeFileSync(`${file}.tmp`, JSON.stringify(g));
-  renameSync(`${file}.tmp`, file);
-}
+const save = (g: GameState) => storage.save(g);
 
-/** Finished games are kept for analysis in games/finished, even after a rematch reuses the table. */
-const FINISHED_DIR = join(GAMES_DIR, "finished");
+/** Finished games are kept for analysis (npm run export-games), even after a rematch reuses the table. */
 function archive(g: GameState) {
-  mkdirSync(FINISHED_DIR, { recursive: true });
   const x = gameExport(g);
   const stamp = (x.finishedAt ?? x.exportedAt).replace(/[-:]/g, "").slice(0, 13); // 20261130T1942
-  writeFileSync(join(FINISHED_DIR, `${stamp}-${g.id}.json`), JSON.stringify(x, null, 1));
+  storage.archive(`${stamp}-${g.id}`, x).catch((e) => console.error("Could not archive the finished game:", e));
 }
 
 /** The download at the end of a game: game.json, the CSV tables and a README, zipped. */
@@ -203,7 +198,7 @@ wss.on("connection", (ws, req) => {
         act(rules, me.game, me.seat, msg.action as Action);
         save(me.game);
         if (!wasFinished && me.game.phase === "finished") {
-          try { archive(me.game); } catch (e) { console.error("Could not archive the finished game:", e); }
+          archive(me.game);
         }
         broadcast(me.game);
       } catch (e) {
@@ -225,3 +220,7 @@ wss.on("connection", (ws, req) => {
 setInterval(() => { for (const ws of wss.clients) if (ws.readyState === ws.OPEN) ws.ping(); }, 25_000);
 
 server.listen(PORT, () => console.log(`Turnabout Auction server on http://localhost:${PORT} (cards ${rules.version ?? "?"})`));
+
+// A host stopping the server (Render putting it to sleep, a redeploy): finish the saves first
+for (const sig of ["SIGTERM", "SIGINT"] as const)
+  process.on(sig, () => { void storage.close().finally(() => process.exit(0)); });

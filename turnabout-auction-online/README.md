@@ -77,6 +77,23 @@ After turn 5 the standings and winner are shown.
 
 **Saved games:** the server saves every game to `games/` after each move, so a restart doesn't lose anything.
 
+## Putting the game online (free: Render + Neon)
+
+The server runs on Render's free plan; the saved games live in a free Neon Postgres database, because Render's free plan wipes its disk whenever the server sleeps or restarts. With `DATABASE_URL` set, the server saves every game (and every finished game) there instead of in `games/`. Without it, nothing changes: your PC keeps using `games/`.
+
+1. **Neon** (neon.com, free, no card): create a project in the region closest to your players (Frankfurt), then copy its connection string (`postgresql://…`). Nothing else to set up: the server creates its two tables the first time.
+2. **Render** (render.com, free): New → Web Service → connect GitHub → pick the `Turnabout-Auction` repo, then:
+   - Root Directory: `turnabout-auction-online`
+   - Runtime: Node · Region: Frankfurt · Instance type: Free
+   - Build Command: `npm ci && npm run build`
+   - Start Command: `npm run serve`
+   - Environment variable: `DATABASE_URL` = the Neon connection string
+3. Render gives the game an address like `https://turnabout-auction.onrender.com`. Send that to your friends. Every push to `main` redeploys it.
+
+After 15 minutes with nobody on it, the free server sleeps; the next visitor waits about a minute while it wakes. Games are never lost.
+
+**Your game data from the online server:** put the same connection string in `config.json` as `"databaseUrl"` (that file stays on your PC, never on GitHub) and run `npm run export-games`. It writes the spreadsheets for every finished online game to `analytics/`.
+
 ## Game data for analysis
 
 When a game ends, every player can click **Download game data** (on the winner screen or in the game record). It downloads a zip with:
