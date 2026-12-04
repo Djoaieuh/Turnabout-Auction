@@ -9,6 +9,7 @@ import type { Action, CardInst, PlayerView, PublicPlayer } from "../../game/type
 import { catalog, eraName, type Lang } from "../shared.js";
 import { inLang, setLabel } from "../../i18n.js";
 import { LangSwitch, useT, type T } from "../i18n.js";
+import { play, useGameSounds, useSoundOn } from "./sound.js";
 import { Back, Card, Carousel, ZoomProvider } from "./cards.js";
 import { Log, Tools } from "./drawer.js";
 import type { Status } from "./net.js";
@@ -73,6 +74,8 @@ function TableInner({ view, send, status, error, lang, setLang }: { view: Player
   const invite = `${location.origin}${location.pathname}#/g/${view.id}`;
   const unread = useUnread(view, drawer === "log");
   const copyInvite = () => { navigator.clipboard?.writeText(invite); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+  useGameSounds(view);
+  useEffect(() => { if (error) play("error"); }, [error]);
   // Close dialogs that no longer make sense
   useEffect(() => {
     if (overlay?.kind === "trade" || overlay?.kind === "offer") { if (view.phase !== "trade") setOverlay(null); }
@@ -130,7 +133,7 @@ function Lobby({ view, send, lang, invite, copied, copyInvite }: { view: PlayerV
   return (
     <div className="lobby-room">
       <div className="lobby">
-        <LangSwitch className="corner" />
+        <div className="corner"><SoundSwitch /><LangSwitch /></div>
         <h1>Turnabout Auction</h1>
         <p className="lede">{t("Game", "Partie")} {view.id}</p>
         <section>
@@ -347,7 +350,7 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
 
   const canSell = view.phase === "sell" && !m.locked;
   const onMine = (c: CardInst) => {
-    if (canSell && !sale.setAside.has(c.uid)) return sale.selected.has(c.uid) ? sale.remove(c.uid) : sale.add(c);
+    if (canSell && !sale.setAside.has(c.uid)) { play("tick"); return sale.selected.has(c.uid) ? sale.remove(c.uid) : sale.add(c); }
   };
   const asideBadge = { text: t("set aside", "mis de côté"), tone: "info" as const };
 
@@ -484,6 +487,7 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
             <button className="btn small" onClick={() => openDrawer("log")}>{t("Log and chat", "Journal et chat")}{unread > 0 && <b className="badge">{unread}</b>}</button>
             {!watching && <button className="btn small" onClick={() => openDrawer("tools")} disabled={view.phase === "finished"}>{t("Tools", "Outils")}</button>}
             <button className="btn small" onClick={copyInvite} title={t("Copy the link to this game", "Copier le lien de cette partie")}>{copied ? t("Copied", "Copié") : t("Invite", "Inviter")}</button>
+            <SoundSwitch />
             <LangSwitch />
           </div>
         </div>
@@ -584,4 +588,21 @@ function readyAction(view: PlayerView, sale: SaleDraft, t: T): { label: string; 
         : { label: view.turn >= view.lastTurn ? t("Finish the game", "Terminer la partie") : t("Next turn", "Tour suivant"), sub: t("Gold is paid when everyone has clicked", "L'or est versé quand tout le monde a cliqué"), on: false, act: { type: "confirm", confirmed: true } };
     default: return null;
   }
+}
+
+/** Turns the sound effects on or off (remembered in this browser). */
+function SoundSwitch() {
+  const { t } = useT();
+  const [on, setOn] = useSoundOn();
+  const label = on ? t("Sound on: click to mute", "Son activé : cliquez pour couper") : t("Sound off: click to turn on", "Son coupé : cliquez pour l'activer");
+  return (
+    <button type="button" className={`sound-switch ${on ? "on" : ""}`} onClick={() => setOn(!on)} aria-pressed={on} aria-label={label} title={label}>
+      <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+        <path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor" />
+        {on
+          ? <><path d="M13 7a4 4 0 0 1 0 6" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" /><path d="M15.2 5a7 7 0 0 1 0 10" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" /></>
+          : <path d="M13 7.5l5 5m0-5l-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />}
+      </svg>
+    </button>
+  );
 }
