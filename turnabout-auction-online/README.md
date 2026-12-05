@@ -111,6 +111,62 @@ npm run export-games
 
 This writes the CSV tables to `analytics/`. Each row starts with the game's code, so you can compare games in one spreadsheet or script. Games from before this feature have no structured events, so they aren't in `games/finished`.
 
+## Simulation mode (balance testing)
+
+`npm run simulate` plays games between bots on your PC, against the real rules and sale engine, and writes a balance report. The standard table is 4 players with all 5 Eras.
+
+```
+npm run simulate                          1000 games, 4 smart bots
+npm run simulate -- --games 5000          more games (more certain numbers)
+npm run simulate -- --seed 42             the same games again (every run prints its seed)
+npm run simulate -- --bots mixed          2 smart + 2 random bots per table (to check the bots)
+npm run simulate -- --bots versus         2 smart + 2 basic bots (to check the traders)
+npm run simulate -- --bots smart,basic,basic,basic   any line-up; seats turn from game to game
+npm run simulate -- --rounds 3            fewer rounds of negotiation per trading phase (default 6)
+npm run simulate -- --players 3           3 players
+npm run simulate -- --workers 4           processor cores to use (default: all but one)
+npm run simulate -- --cards other.json    another cards.json
+npm run simulate -- --focus "Temple Bell"                      a focus page for one artefact (or several, with commas)
+npm run simulate -- --from sim\hagglers --focus "Temple Bell"   the same from a finished run, in a second
+```
+
+Each run writes a folder in `sim/` (never on GitHub): **`report.html`** (open it in your browser: sortable tables of every artefact, Set, Era and pair, with the stand-out cards at the top), and `cards.csv`, `sets.csv`, `eras.csv`, `set_pairs.csv`, `card_pairs.csv`, `games.csv`, `summary.json` for your own spreadsheets. `npm run simulate -- --from sim/<folder>` rebuilds a report from a run's saved games without playing them again.
+
+**Focus pages** (`focus-<card>.html` in the run's folder, linked from the report) show everything the simulation saw about one artefact: its 20 highest sales, 20 around the median and 20 lowest, each with the whole sale and how every value was worked out; its sales by turn; the cards it's most often sold with (and what that does to its value); every trade it was part of and every failed negotiation, step by step; and what happened to each copy in a few games. Every sale and negotiation is saved with the run, so you can make focus pages for any card later with `--from`, without simulating again. (Runs made before this was added need simulating again.)
+
+**What it measures, per artefact:**
+- **Sold boost**: how much more often players win in a game where they sold it (or used it: a trading-phase ability, a Heart of Obsidian destroyed during the sale, an Emperor's Sealed Urn that paid out) than players who didn't, in percentage points, with a 95% range.
+- **Drawn boost**: the same for simply drawing it, whatever they did with it next. The fairest number for cards that aren't meant to be sold.
+- Players who sell more cards win more, so almost every card has a positive sold boost; the report compares each card with the average card and marks the ones clearly above or below it.
+- How often it's drawn, sold, used, kept until the end, traded and destroyed, and the median price bots paid for it when they bought it alone for gold; its final sell value (average, median, top 10%) and that value divided by its base value.
+- **What it adds**: how much less its seller would have earned without it in the sale (it stays in their hand instead), and what it does to the other players' earnings.
+
+**Per Set and per Era:** the same boosts, plus the win rate of players whose biggest earner was that Set.
+
+**Synergies:**
+- **Sets sold together**: every pair of Sets seen in one sale, how often, their sale total, and the win boost of players who made such a sale.
+- **Artefacts sold together**: every pair of artefacts seen in one sale, with their **combo bonus**: the gold that needs both cards in the sale (what the seller loses without A, plus without B, minus without both). Above 0 they boost each other, and a big number is a combo worth a look; below 0 they overlap. Also what the two are worth together, and the win boost of players who sold both.
+
+**The bots** (`src/sim/`) play like decent players, not perfect ones. They build their sale by trying many combinations with the real sale engine (storing, attaching, also to stored cards, moving cards in and out of containers, filling up to reach "7 or more" effects, what a Forgery copies, the Dagger, Torch and Yin-Yang choices), starting from each Set, each pair of Sets and each container filled with its most valuable cards, and shaking their best ideas to get out of dead ends, weigh keeping cards for later turns against drawing new ones, hide valuable cards in their reserve, use card abilities, and answer every "of your choice". Each bot has its own habits (how deep it thinks, how much it keeps, how greedy, stubborn and spiteful it is in trades) and sometimes picks a slightly worse sale, like a person. Bots only use what a player can see: never another player's reserve or the deck.
+
+**How smart bots trade** (`src/sim/trader.ts`):
+- They label the artefacts on their display, and the labels are public: **keep** (never for sale), **maybe**, or **sell** (it won't sell them, and it would rather draw a new card). Bots don't ask for what's marked keep.
+- They look at every artefact on the other displays and work out, with the real sale engine, what each deal would do to their hand: buying a card, buying two from one player, swapping in a card they don't want, or selling one of theirs.
+- They guess, from the other player's display only, how much the deal helps that player. Helping a rival costs them part of what the rival gains: more for a rival ahead of them, most for the leader and on the last turn. That sets their limit: the most they'll pay, or the least they'll take.
+- They haggle: open well below their limit (if 100 is their most, they may open at 20), counter-offer when an offer isn't good enough, give up part of the gap each time, and accept when the other side meets them or patience runs out. Face-down cards can't be asked for back, so an offer with face-down cards is only accepted or refused.
+- They keep a **shopping list**: they imagine their hand with every card on the table that might be for sale, find the best sale they could make, and go after the pieces, most important first. They don't count on getting everything: a piece is worth what it adds on its own, plus half of what it would add to the whole plan. The list is redone after every trade and refusal.
+- They judge every deal quickly first, then take a careful second look at the best few, and at any offer before they agree to it, so they don't miss (or sell off) a combo.
+- They don't flip a card they bought this turn unless the profit is clear.
+- Early in the trading they hold on to cards they might still need for a play they haven't found yet (more for flexible cards that store or attach, and for high base values). That fades as trades happen: after about three trades, a card that's useless to them and won't help the other player much can go for free. The First Trade Commission counts in full.
+- Paying with a card they don't need beats paying with gold: every purchase they consider also comes in a version paid with their least useful card.
+- They always think of storing and attaching when they weigh a trade and when they make their final sale (a card bought for a combo is never forgotten).
+- They keep their word: an offer that meets their own last asking price is accepted. And every valuation in a turn uses the same dice, so comparing two hands measures the cards, not luck.
+- They try to get rid of cards they won't sell (to someone who needs them, or face down with a little gold), since fewer cards in hand means more cards drawn.
+- When a deal falls through they remember it, and look for the next best deal on the board as it now stands. After a refusal they wait a round before proposing to that player again (the 15-second wait in the online game).
+- The **basic** bots sell the same way but make simple take-it-or-leave-it offers: the earlier bots, kept to check that the traders play better (`--bots versus`).
+
+**Limits, for now:** bots don't bluff, don't lie about their labels, don't negotiate in chat, and don't reveal reserve cards to sell them, so cards that reward reading people (Company Ledger, Exotic Vase, Pot of Moderation, Torch of Olympia, Shadow Purse) are measured less reliably. A card whose text changed but whose code wasn't updated is played without its effect.
+
 ## The sell calculator page
 
 Open http://localhost:8080/calculator.html after `npm start` (or http://localhost:5173/calculator.html with `npm run dev`). Add the artefacts a player sells, store and attach cards inside them, choose what a Convincing Forgery copies, add what they kept in hand, and fill in the turn facts (gold, first trade, trades, Map Pieces sold on earlier turns). Each card shows its sell value and the line that explains it; the result panel shows the total, gold from other effects, destroyed cards and next-turn effects.

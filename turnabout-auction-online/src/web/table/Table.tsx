@@ -583,6 +583,8 @@ function readyAction(view: PlayerView, sale: SaleDraft, t: T): { label: string; 
         : { label: t("Confirm sale", "Confirmer la vente"), sub: sale.problems[0] ?? (k ? t(`${k} card${k > 1 ? "s" : ""} · nobody sees them yet`, `${k} carte${k > 1 ? "s" : ""} · personne ne les voit encore`) : t("Selling nothing is allowed", "Vous pouvez ne rien vendre")), on: false, disabled: sale.problems.length ? sale.problems[0] : undefined, act: { type: "lock", locked: true } };
     }
     case "results":
+      if (!m.confirmed && view.results?.players.find((x) => x.id === view.me)?.prompts.some((x) => x.uid.startsWith("eye:")))
+        return { label: view.turn >= view.lastTurn ? t("Finish the game", "Terminer la partie") : t("Next turn", "Tour suivant"), sub: "", on: false, disabled: t("First choose what the Eye of Ra destroys", "Choisissez d'abord ce que l'Œil de Râ détruit"), act: { type: "confirm", confirmed: true } };
       return m.confirmed
         ? { label: t("Next turn ✓", "Tour suivant ✓"), sub: waitingFor((p) => p.confirmed), on: true, act: { type: "confirm", confirmed: false } }
         : { label: view.turn >= view.lastTurn ? t("Finish the game", "Terminer la partie") : t("Next turn", "Tour suivant"), sub: t("Gold is paid when everyone has clicked", "L'or est versé quand tout le monde a cliqué"), on: false, act: { type: "confirm", confirmed: true } };

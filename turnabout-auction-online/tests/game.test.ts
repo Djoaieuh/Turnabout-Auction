@@ -242,7 +242,12 @@ describe("0.2: choices before and on unveiling", () => {
     for (const s of seats) act(r, g, s, { type: "lock", locked: true });
     const p2 = () => view(r, g, "p2").results!.players.find((p) => p.id === "p2")!;
     expect(p2().prompts.map((x) => x.uid)).toEqual([`eye:${eye.uid}`]);
+    // nobody's choice is made for them: p2 (and p1, who sells the Eye itself) can't move on before picking
+    expect(() => act(r, g, "p2", { type: "confirm", confirmed: true })).toThrow(/Eye of Ra/);
+    expect(() => act(r, g, "p1", { type: "confirm", confirmed: true })).toThrow(/Eye of Ra/);
     act(r, g, "p2", { type: "setChoices", choices: { [`eye:${eye.uid}`]: head.uid }, manual: {} });
+    act(r, g, "p2", { type: "confirm", confirmed: true });
+    act(r, g, "p3", { type: "confirm", confirmed: true }); // selling nothing: nothing to pick
     expect(p2().units.map((u) => u.name)).toEqual(["Marble Bust"]);
     expect(p2().gold).toEqual([{ source: "Eye of Ra (Marble Head destroyed)", amount: 100 }]);
   });
@@ -415,6 +420,58 @@ describe("abilities during trading and next-turn draws", () => {
     expect(g.players.p3.pending).toEqual([]); // empty reserve: nothing to reveal
     act(r, g, "p2", { type: "resolve", id: q.id, uid: theirs.uid });
     expect(g.players.p2.history[theirs.uid].revealedTurn).toBe(1);
+  });
+
+  it("Spymaster's Mirror: revealing with the ordinary Reveal button answers it", () => {
+    const { r, g } = toTrade();
+    const mirror = give(g, "p1", "spymasters_mirror", "reserve");
+    const theirs = give(g, "p2", "lyre_of_apollo", "reserve");
+    give(g, "p2", "marble_head", "reserve");
+    act(r, g, "p1", { type: "ability", uid: mirror.uid });
+    expect(g.players.p2.pending[0].kind).toBe("revealOne");
+    act(r, g, "p2", { type: "reveal", uid: theirs.uid });
+    expect(g.players.p2.pending).toEqual([]);
+    expect(g.players.p2.display.map((c) => c.uid)).toContain(theirs.uid);
+    expect(g.players.p2.reserve).toHaveLength(1); // only one reveal
+    expect(g.events.filter((e) => e.type === "revealed").at(-1)!.data).toMatchObject({ why: "spymasters_mirror", by: "p1" });
+  });
+
+  it("Spymaster's Mirror never waits on an empty reserve (no more hardlock)", () => {
+    const { r, g } = toTrade();
+    // the stuck state from a live game: asked to reveal, nothing left in reserve
+    g.players.p2.pending.push({ id: "q999", kind: "revealOne", source: "spymasters_mirror", by: "p1" });
+    expect(g.players.p2.reserve).toEqual([]);
+    act(r, g, "p1", { type: "doneTrading", done: true }); // any move tidies it up
+    expect(g.players.p2.pending).toEqual([]);
+    act(r, g, "p2", { type: "doneTrading", done: true }); // and p2 can carry on
+    expect(g.players.p2.doneTrading).toBe(true);
+  });
+
+  it("the host can make everyone ready when the game is stuck, in any phase", () => {
+    const { r, g } = toTrade();
+    // the softlock from a live game: an Omen Stone choice and a Spymaster's Mirror waiting on p2, who can't answer
+    give(g, "p2", "lyre_of_apollo", "reserve");
+    g.players.p2.pending.push({ id: "q901", kind: "keepOne", source: "omen_stone", cards: [{ uid: "z1", card: "marble_head" }, { uid: "z2", card: "golden_buddha" }] });
+    g.players.p2.pending.push({ id: "q902", kind: "revealOne", source: "spymasters_mirror", by: "p1" });
+    expect(() => act(r, g, "p2", { type: "forceReady" })).toThrow(/created the game/); // host only
+    act(r, g, "p1", { type: "forceReady" });
+    expect(g.phase).toBe("sell");
+    expect(g.players.p2.pending).toEqual([]);
+    expect(g.players.p2.display.map((c) => c.card)).toEqual(expect.arrayContaining(["golden_buddha", "lyre_of_apollo"])); // kept the higher base, revealed its reserve card
+    expect(g.log.at(-1)!.text).toMatch(/made everyone ready/);
+    // selling: an invalid sale can't block the table either
+    g.players.p3.sale = [{ uid: "nope", card: "marble_head" }];
+    act(r, g, "p1", { type: "forceReady" });
+    expect(g.phase).toBe("results");
+    expect(g.players.p3.sale).toEqual([]);
+    // results: nobody has to confirm
+    act(r, g, "p1", { type: "forceReady" });
+    expect(g.phase).toBe("draw");
+    expect(g.turn).toBe(2);
+    // drawing: everyone's new cards go on display
+    act(r, g, "p1", { type: "forceReady" });
+    expect(g.phase).toBe("trade");
+    for (const s of ["p1", "p2", "p3"]) expect(g.players[s].drawn).toEqual([]);
   });
 
   it("Shadow Purse steals the First Trade Commission from one of the two players", () => {

@@ -11,7 +11,10 @@ import { nameOf, nameOfCard, resultsIn, statusOf, type Overlay, type SaleDraft, 
 
 export function Center({ view, send, lang, sale, setOverlay }: { view: PlayerView; send: Send; lang: Lang; sale: SaleDraft; setOverlay: (o: Overlay) => void }) {
   const pending = view.mine.pending[0];
-  if (pending) return <PendingPrompt view={view} send={send} lang={lang} q={pending} />;
+  // keyed by the question, so a pick made on one screen never carries over to the next
+  if (pending) return <PendingPrompt key={pending.id} view={view} send={send} lang={lang} q={pending} />;
+  const eye = view.phase === "results" && !view.spectating && !view.mine.confirmed ? resultsIn(view, lang)?.players.find((p) => p.id === view.me)?.prompts.find((x) => x.uid.startsWith("eye:")) : undefined;
+  if (eye) return <EyeOfRaPrompt key={eye.uid} view={view} send={send} lang={lang} promptKey={eye.uid} />;
   if (view.spectating && (view.phase === "draw" || view.phase === "sell")) return <Watching view={view} />;
   switch (view.phase) {
     case "draw": return <DrawTray view={view} lang={lang} sale={sale} />;
@@ -148,7 +151,9 @@ function PendingPrompt({ view, send, lang, q }: { view: PlayerView; send: Send; 
       return (
         <div className="panel-body">
           <h3>{t(`${nameOf(view, q.by)}'s ${src}`, `${src} de ${nameOf(view, q.by)}`)}</h3>
-          <p className="panel-text">{t("Choose one artefact from your reserve to reveal.", "Choisissez un artéfact de votre réserve à révéler.")}</p>
+          <p className="panel-text">{m.reserve.length
+            ? t("Choose one artefact from your reserve to reveal. (Revealing one with its own Reveal button counts too.)", "Choisissez un artéfact de votre réserve à révéler. (En révéler un avec son bouton Révéler compte aussi.)")
+            : t("Your reserve is empty: there's nothing to reveal.", "Votre réserve est vide : rien à révéler.")}</p>
           {row(m.reserve, 1)}
           <button className="btn primary" disabled={pick.length !== 1} onClick={() => send({ type: "resolve", id: q.id, uid: pick[0] })}>{t("Reveal it", "Le révéler")}</button>
         </div>
@@ -163,6 +168,32 @@ function PendingPrompt({ view, send, lang, q }: { view: PlayerView; send: Send; 
         </div>
       );
   }
+}
+
+// ---------------- Eye of Ra ----------------
+
+/** Every player picks, themselves, which of their sold artefacts an Eye of Ra destroys. */
+function EyeOfRaPrompt({ view, send, lang, promptKey }: { view: PlayerView; send: Send; lang: Lang; promptKey: string }) {
+  const { t, n } = useT();
+  const [pick, setPick] = useState<string | null>(null);
+  const mySale = view.sales?.[view.me] ?? [];
+  const nodes = walkSale(mySale).map((w) => w.node);
+  const eyeUid = promptKey.slice(4);
+  const owner = view.players.find((p) => walkSale(view.sales?.[p.seat] ?? []).some((w) => w.node.uid === eyeUid));
+  const eyeName = cardNameOf("eye_of_ra", lang);
+  const base = (uid: string) => { const node = nodes.find((x) => x.uid === uid)!; return effectiveCard(node, mySale, catalog).baseValue ?? 0; };
+  return (
+    <div className="panel-body">
+      <h3>{owner?.seat === view.me ? t(`Your ${eyeName}`, `Votre ${eyeName}`) : t(`${owner?.name ?? "A player"}'s ${eyeName}`, `${eyeName} de ${owner?.name ?? "un joueur"}`)}</h3>
+      <p className="panel-text">{t("Choose one of the artefacts you're selling to destroy. It no longer counts as sold, and you gain double its base value in gold.", "Choisissez un des artéfacts que vous vendez à détruire. Il ne compte plus comme vendu, et vous gagnez le double de sa valeur de base en or.")}</p>
+      <Carousel gap={8} label={t("your sale", "votre vente")}>
+        {nodes.map((x) => <Card key={x.uid} id={x.card} uid={x.uid} lang={lang} w={70} selected={pick === x.uid} onClick={() => setPick(pick === x.uid ? null : x.uid)} />)}
+      </Carousel>
+      <button className="btn primary" disabled={!pick} onClick={() => send({ type: "setChoices", choices: { ...view.mine.choices, [promptKey]: pick }, manual: view.mine.manual })}>
+        {pick ? t(`Destroy it (+${n(2 * base(pick))} gold)`, `Le détruire (+${n(2 * base(pick))} or)`) : t("Destroy it", "Le détruire")}
+      </button>
+    </div>
+  );
 }
 
 // ---------------- trading ----------------

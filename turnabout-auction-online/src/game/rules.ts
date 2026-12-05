@@ -438,6 +438,23 @@ function finishSale(r: Rules, g: GameState) {
 // ---------------- actions ----------------
 
 export function act(r: Rules, g: GameState, seat: string, a: Action): void {
+  actOnce(r, g, seat, a);
+  tidyPending(r, g);
+}
+
+/** A Spymaster's Mirror can't wait on someone with nothing left in reserve (they traded or revealed it all): drop it. */
+function tidyPending(r: Rules, g: GameState) {
+  let dropped = false;
+  for (const q of players(g)) {
+    if (q.reserve.length || !q.pending.some((x) => x.kind === "revealOne")) continue;
+    q.pending = q.pending.filter((x) => x.kind !== "revealOne");
+    dropped = true;
+    log(g, "game", () => L(`${q.name} has nothing left in reserve to reveal.`, `${q.name} n'a plus rien en réserve à révéler.`), q.seat);
+  }
+  if (dropped) { checkOffers(r, g); advance(r, g); }
+}
+
+function actOnce(r: Rules, g: GameState, seat: string, a: Action): void {
   const p = g.players[seat] ?? fail(() => L("You're not in this game.", "Vous ne faites pas partie de cette partie."));
   const need = (...phases: Phase[]) => { if (!phases.includes(g.phase)) fail(() => L(`You can't do that now (${g.phase} phase).`, `Vous ne pouvez pas faire cela maintenant (phase : ${({ lobby: "salon", draw: "pioche", trade: "échange", sell: "vente", results: "résultats", finished: "partie terminée" } as Record<string, string>)[g.phase] ?? g.phase}).`)); };
   const host = () => { if (seat !== g.host) fail(() => L("Only the player who created the game can do that.", "Seul le joueur qui a créé la partie peut faire cela.")); };
@@ -504,6 +521,9 @@ export function act(r: Rules, g: GameState, seat: string, a: Action): void {
       need("trade");
       const i = p.reserve.findIndex((c) => c.uid === a.uid);
       if (i < 0) fail(() => L("That artefact isn't in your reserve.", "Cet artéfact n'est pas dans votre réserve."));
+      // revealing while a Spymaster's Mirror is waiting for you answers it
+      const asked = p.pending.find((q) => q.kind === "revealOne");
+      if (asked) { resolvePending(r, g, p, { type: "resolve", id: asked.id, uid: a.uid }); return; }
       const [c] = p.reserve.splice(i, 1);
       p.history[c.uid] = { ...(p.history[c.uid] ?? { obtainedTurn: g.turn, byTrade: false }), revealedTurn: g.turn };
       log(g, "game", () => L(`${p.name} revealed ${cardName(r, c)}.`, `${p.name} a révélé ${cardName(r, c)}.`), seat);
@@ -553,8 +573,19 @@ export function act(r: Rules, g: GameState, seat: string, a: Action): void {
       p.manual = a.manual ?? {};
       return;
     }
+    case "forceReady": {
+      host();
+      if (!["draw", "trade", "sell", "results"].includes(g.phase)) fail(() => L("There's nothing to wait for right now.", "Il n'y a rien à attendre pour le moment."));
+      forceReady(r, g, p);
+      return;
+    }
     case "confirm": {
       need("results");
+      if (a.confirmed) {
+        // the Eye of Ra's choice is never made for you
+        const mine = computeResults(r, g).players.find((x) => x.id === p.seat);
+        if (mine?.prompts.some((x) => x.uid.startsWith("eye:"))) fail(() => L(`Choose which of your artefacts the ${idName(r, "eye_of_ra")} destroys first.`, `Choisissez d'abord l'artéfact que l'${idName(r, "eye_of_ra")} détruit.`));
+      }
       p.confirmed = a.confirmed;
       advance(r, g);
       return;
@@ -854,6 +885,42 @@ function resolvePending(r: Rules, g: GameState, p: PlayerState, a: Extract<Actio
   p.pending.splice(i, 1);
   checkOffers(r, g);
   advance(r, g);
+}
+
+/** The host unsticks the game: every unanswered card question gets a default answer, and everyone is made ready for
+ * the current phase (an invalid sale becomes an empty one; an Eye of Ra nobody picked for destroys the lowest base value). */
+function forceReady(r: Rules, g: GameState, by: PlayerState) {
+  const start = g.phase;
+  const forced = new Set<string>();
+  const base = (c: CardInst) => r.catalog.get(c.card)?.baseValue ?? 0;
+  for (let round = 0; round < 4 && g.phase === start; round++) {
+    // default answers to card questions
+    for (const q of players(g)) for (let k = 0; k < 10 && q.pending.length; k++) {
+      const x = q.pending[0];
+      forced.add(q.name);
+      const answer = x.kind === "place" ? { reserve: [] }
+        : x.kind === "keepOne" ? { uid: [...x.cards].sort((a, b) => base(b) - base(a))[0]?.uid }
+        : x.kind === "revealOne" ? { uid: q.reserve[0]?.uid }
+        : { uids: [...hand(q)].sort((a, b) => base(a) - base(b)).slice(0, x.count).map((c) => c.uid) };
+      try { resolvePending(r, g, q, { type: "resolve", id: x.id, ...answer }); } catch { q.pending.shift(); }
+    }
+    if (g.phase !== start) break;
+    // everyone ready for this phase
+    for (const q of players(g)) {
+      if (g.phase === "draw" && !q.placed) { q.pendingReserve = []; q.placed = true; forced.add(q.name); }
+      if (g.phase === "trade" && !q.doneTrading) { q.doneTrading = true; forced.add(q.name); }
+      if (g.phase === "sell" && !q.locked) {
+        const held = new Set(hand(q).map((c) => c.uid));
+        if (walkSale(q.sale).some((w) => !held.has(w.node.uid)) || [...saleProblems(q.sale, r.catalog), ...secretProblems(q.sale, q.secret, hand(q), r.catalog, isLastTurnFor(g, q, r))].length) { q.sale = []; q.secret = {}; }
+        q.locked = true; forced.add(q.name);
+      }
+      if (g.phase === "results" && !q.confirmed) { q.confirmed = true; forced.add(q.name); }
+    }
+    advance(r, g);
+  }
+  const who = [...forced].join(", ");
+  ev(g, "forced_ready", by.seat, { phase: start, players: [...forced] });
+  log(g, "game", () => (who ? L(`${by.name} made everyone ready (${who} hadn't finished).`, `${by.name} a rendu tout le monde prêt (${who} n'avai${forced.size > 1 ? "ent" : "t"} pas fini).`) : L(`${by.name} made everyone ready.`, `${by.name} a rendu tout le monde prêt.`)), by.seat);
 }
 
 function rematch(g: GameState) {

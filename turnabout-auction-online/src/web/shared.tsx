@@ -196,7 +196,7 @@ export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, 
       {eyes.map((e) => (
         <div key={e.uid} className="choice"><b>{nameOf("eye_of_ra", lang)} ({e.owner})</b>{" "}
           <select value={(choices[`eye:${e.uid}`] as string) ?? ""} onChange={(ev) => setChoice(`eye:${e.uid}`, ev.target.value || undefined)}>
-            <option value="">{t("destroy my lowest base value", "détruire ma plus basse valeur de base")}</option>
+            <option value="">{t("choose…", "choisir…")}</option>
             {items.map((x) => <option key={x.uid} value={x.uid}>{t("destroy", "détruire")} {itemLabel(x.uid)}</option>)}
           </select>
         </div>

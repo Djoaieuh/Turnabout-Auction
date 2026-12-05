@@ -78,7 +78,7 @@ export function choice<T>(i: Item | Player, key: string | undefined, fallback: T
   const p = "owner" in i ? i.owner : i;
   const k = key ?? ("owner" in i ? i.uid : p.id);
   const v = p.input.choices?.[k];
-  if (v !== undefined) return v as T;
+  if (v !== undefined && v !== null) return v as T; // a missing answer falls back (never trust null from a client)
   if (message && !p.result.prompts.some((x) => x.uid === k)) p.result.prompts.push({ uid: k, card: "owner" in i ? cardLabel(i.card) : "", message });
   return fallback;
 }

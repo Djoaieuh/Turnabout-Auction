@@ -8,7 +8,7 @@ import { useT } from "../i18n.js";
 export const CARD_RATIO = 640 / 520;
 export const cardH = (w: number) => Math.round(w * CARD_RATIO);
 
-interface Zoom { id: string; lang: Lang; x: number; lines?: string[] }
+interface Zoom { id: string; lang: Lang; lines?: string[] }
 const ZoomContext = createContext<(z: Zoom | null) => void>(() => {});
 
 export function ZoomProvider({ children }: { children: ReactNode }) {
@@ -22,9 +22,9 @@ export function ZoomProvider({ children }: { children: ReactNode }) {
 }
 
 function ZoomLayer({ zoom }: { zoom: Zoom }) {
-  const left = zoom.x > window.innerWidth / 2;
+  // always on the right of the screen, wherever the card is
   return (
-    <div className={`zoom ${left ? "left" : "right"}`} aria-hidden>
+    <div className="zoom right" aria-hidden>
       <CardArt id={zoom.id} lang={zoom.lang} w={320} />
       {zoom.lines && zoom.lines.length > 0 && <div className="zoom-lines">{zoom.lines.map((l, i) => <div key={i}>{l}</div>)}</div>}
     </div>
@@ -74,7 +74,7 @@ export function Card({ id, uid, lang, w, onClick, selected, dim, tag, value, bad
       style={{ width: w, height: cardH(w), ...style }}
       data-uid={uid}
       onClick={onClick}
-      onMouseEnter={(e) => setZoom({ id, lang, x: e.clientX, lines })}
+      onMouseEnter={() => setZoom({ id, lang, lines })}
       onMouseLeave={() => setZoom(null)}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}

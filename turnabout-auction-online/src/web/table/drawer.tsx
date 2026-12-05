@@ -101,6 +101,24 @@ export function Tools({ view, send, lang }: { view: PlayerView; send: Send; lang
         onClick={() => { send({ type: "manual", tool, reason }); setReason(""); setUid(""); }}>
         {t(...TOOLS.find((x) => x.k === k)!.label)}
       </button>
+      {view.me === view.host && ["draw", "trade", "sell", "results"].includes(view.phase) && <ForceReady send={send} />}
     </section>
+  );
+}
+
+/** Host only: unsticks a game when someone can't (or won't) finish the phase. Asks twice. */
+function ForceReady({ send }: { send: Send }) {
+  const { t } = useT();
+  const [sure, setSure] = useState(false);
+  return (
+    <div className="force-ready">
+      <h3>{t("Stuck game", "Partie bloquée")}</h3>
+      <p className="quiet small">{t(
+        "If someone can't finish this phase, make everyone ready. Unanswered card questions get a default answer (new cards on display, the Omen Stone keeps the highest base value, the Spymaster's Mirror reveals the first reserve card, the Necklace destroys the lowest). A sale that isn't valid becomes an empty sale, and an Eye of Ra nobody picked for destroys the lowest base value.",
+        "Si quelqu'un ne peut pas finir cette phase, rendez tout le monde prêt. Les questions des cartes sans réponse reçoivent une réponse par défaut (nouvelles cartes en vitrine, la Pierre du Présage garde la plus haute valeur de base, le Miroir du Maître Espion révèle la première carte de la réserve, le Collier détruit les plus basses). Une vente non valide devient une vente vide, et un Œil de Râ sans choix détruit la plus basse valeur de base.")}</p>
+      <button className={`btn ${sure ? "primary" : ""}`} onClick={() => { if (!sure) { setSure(true); return; } send({ type: "forceReady" }); setSure(false); }} onBlur={() => setSure(false)}>
+        {sure ? t("Click again: everyone ready", "Cliquez encore : tout le monde prêt") : t("Make everyone ready", "Rendre tout le monde prêt")}
+      </button>
+    </div>
   );
 }

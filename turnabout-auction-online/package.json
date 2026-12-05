@@ -17,7 +17,8 @@
     "sync-art": "tsx scripts/sync-art.ts",
     "export-games": "tsx scripts/export-games.ts",
     "server": "tsx watch server/index.ts",
-    "serve": "tsx server/index.ts"
+    "serve": "tsx server/index.ts",
+    "simulate": "tsx scripts/simulate.ts"
   },
   "author": "",
   "license": "MIT",

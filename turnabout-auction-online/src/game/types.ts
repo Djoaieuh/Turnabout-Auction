@@ -122,7 +122,7 @@ export interface GameEvent {
   type:
     | "game_start" | "turn_start" | "placed" | "revealed" | "displayed_and_destroyed"
     | "offer" | "offer_closed" | "trade" | "ability" | "answered"
-    | "sale" | "manual" | "chat" | "game_end";
+    | "sale" | "manual" | "chat" | "game_end" | "forced_ready";
   seat?: string;
   data: Record<string, unknown>;
 }
@@ -191,6 +191,7 @@ export type Action =
   | { type: "lock"; locked: boolean }
   | { type: "setChoices"; choices: Record<string, unknown>; manual: Record<string, ManualEntry> }
   | { type: "confirm"; confirmed: boolean }
+  | { type: "forceReady" } // host only: unsticks a game (default answers, everyone ready for this phase)
   | { type: "manual"; tool: ManualTool; reason: string }
   | { type: "chat"; text: string }
   | { type: "offer"; to: string; give: OfferGive; ask: OfferAsk; note?: string; counterOf?: string }

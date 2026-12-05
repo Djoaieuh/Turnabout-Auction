@@ -93,7 +93,6 @@ select.btn { padding: 3px 6px; background: var(--lacquer-2); }
 /* hover zoom: inside the stage, on the side away from the pointer */
 .zoom { position: fixed; top: 50%; transform: translateY(-50%); width: 320px; z-index: 80; pointer-events: none; }
 .zoom.right { right: 24px; }
-.zoom.left { left: 24px; }
 .zoom .art { width: 100%; display: block; border-radius: 14px; box-shadow: 0 0 0 2px var(--gold), 0 30px 60px rgba(0, 0, 0, 0.75); }
 .zoom .art-fallback { height: auto; aspect-ratio: 520 / 640; border-radius: 14px; box-shadow: 0 0 0 2px var(--gold), 0 30px 60px rgba(0, 0, 0, 0.75); }
 .zoom-lines { margin-top: 10px; background: var(--panel); color: var(--cream); border-radius: 6px; padding: 8px 12px; font-size: 13px; line-height: 1.4; box-shadow: inset 0 0 0 1px var(--gold-soft), 0 10px 30px rgba(0, 0, 0, 0.6); }
