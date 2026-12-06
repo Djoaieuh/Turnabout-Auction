@@ -14,8 +14,8 @@ export const writtenFor: Record<string, string> = {
   ankh_of_osiris: "7936eabbf2ea", // Ankh of Osiris
   sun_disk: "c847ee126b80", // Sun Disk
   crown_of_ra: "4dc4d906c741", // Crown of Ra
-  golden_scarab: "23b014418179", // Golden Scarab
-  lens_of_ra: "43c7bc141288", // Lens of Ra
+  golden_scarab: "9ae1e3693e1f", // Golden Scarab
+  lens_of_ra: "4fc17c5fbef0", // Lens of Ra
   eye_of_ra: "30dfb6fca82d", // Eye of Ra
   captain_kidds_map_piece: "cdae3f14adef", // Captain Kidd's Map Piece
   sealed_treasure_chest: "b6ec63d65407", // Sealed Treasure Chest
@@ -41,7 +41,7 @@ export const writtenFor: Record<string, string> = {
   victors_crown: "07b2dfd21361", // Victor's Crown
   tablet_of_the_oracle: "7aae4e1f7102", // Tablet of the Oracle
   dionysuss_wine_cup: "1210e1845edb", // Dionysus's Wine Cup
-  scales_of_themis: "a8185d45fbc4", // Scales of Themis
+  scales_of_themis: "701b4c8574d8", // Scales of Themis
   midass_coin: "897ce3e2ba23", // Midas's Coin
   secret_scroll: "45b5f25b7ce9", // Secret Scroll
   shinobi_mask: "61cffd9d0c46", // Shinobi Mask
@@ -49,15 +49,15 @@ export const writtenFor: Record<string, string> = {
   shadow_double: "3871e11332d3", // Shadow Double
   shadow_purse: "50ebb931e987", // Shadow Purse
   spear_of_mercy: "f054352b561e", // Spear of Mercy
-  rearguard_banner: "35dbd856eff4", // Rearguard Banner
+  rearguard_banner: "6319687ed461", // Rearguard Banner
   emperors_katana_stand: "bade22320ed1", // Emperor's Katana Stand
-  commanders_war_fan: "99ac290deb74", // Commander's War Fan
-  golden_daruma: "f4f717824acb", // Golden Daruma
+  commanders_war_fan: "715b0e761b7a", // Commander's War Fan
+  golden_daruma: "5b9e37130498", // Golden Daruma
   golden_buddha: "955ad3f60330", // Golden Buddha
   sacred_prayer_beads: "8c6fadd0a667", // Sacred Prayer Beads
   pot_of_moderation: "b61c03c8d26c", // Pot of Moderation
   yin_yang_medallion: "7747519aef82", // Yin-Yang Medallion
-  temple_bell: "91bab5b223c4", // Temple Bell
+  temple_bell: "44bc3b652c52", // Temple Bell
   obsidian_dagger: "d3882716a7e0", // Obsidian Dagger
   sacrificial_bowl: "f607bc509c39", // Sacrificial Bowl
   heart_of_obsidian: "c0264b3f3f61", // Heart of Obsidian
@@ -70,7 +70,7 @@ export const writtenFor: Record<string, string> = {
   prophetic_scroll: "c252d10a8bc7", // Prophetic Scroll
   mask_of_silence: "59bd858e7635", // Mask of Silence
   necklace_of_quetzalcoatl: "366c11c7bb24", // Necklace of Quetzalcoatl
-  serpent_locket: "3b983d92b6ed", // Serpent Locket
+  serpent_locket: "fe9d2f82dfa6", // Serpent Locket
   obsidian_skull: "b86e42259ce0", // Obsidian Skull
   serpents_eye: "97af584a82c4", // Serpent's Eye
   convincing_forgery: "161d3697ae63", // Convincing Forgery

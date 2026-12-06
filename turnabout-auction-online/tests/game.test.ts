@@ -40,7 +40,8 @@ describe("lobby and setup", () => {
   it("builds the deck from the chosen Eras plus every no-Era card", () => {
     const { g } = threePlayers();
     const total = g.deck.length + Object.values(g.players).reduce((s, p) => s + p.drawn.length, 0);
-    expect(total).toBe(4 * 48 + 4);
+    const noEra = cards.filter((c) => !c.era).reduce((s, c) => s + c.copies, 0); // none since 0.3 (Convincing Forgery removed)
+    expect(total).toBe(4 * 48 + noEra);
     expect(Object.values(g.players).every((p) => p.gold === 200 && p.drawn.length === 9)).toBe(true);
   });
   it("rejoining with the same name gives the same seat; strangers can't join a started game", () => {
@@ -500,10 +501,11 @@ describe("abilities during trading and next-turn draws", () => {
     placeAll(r, g); doneAll(r, g);
     for (const s of seats) act(r, g, s, { type: "lock", locked: true });
     g.nextDraw = { extra: { p2: 2 }, none: { p3: true }, exactly: null, destroyAfterDraw: {} };
+    const held = g.players.p2.reserve.length + g.players.p2.display.length;
     for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
     expect(g.turn).toBe(2);
     expect(g.players.p3.drawn.length).toBe(0); // can't draw
-    expect(g.players.p2.drawn.length).toBe(2); // full hand of 9, plus 2 extra
+    expect(g.players.p2.drawn.length).toBe(9 - held + 2); // back to a full hand of 9, plus 2 extra
   });
   it("Necklace of Quetzalcoatl: destroy 2 at the end of the draw phase, after placing, even without drawing", () => {
     const { r, g } = threePlayers();

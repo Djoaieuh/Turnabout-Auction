@@ -181,8 +181,8 @@ export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, 
   const named = items.map((x) => ({ uid: x.uid, name: nameOf(x.id, lang) }));
   const itemLabel = (uid: string) => label(uid, named.find((x) => x.uid === uid)!.name, named);
   const eyes = on("eye_of_ra");
-  const top = Math.max(...myUnits.map((u) => u.base));
-  const tied = myUnits.filter((u) => u.base === top);
+  const low = Math.min(...myUnits.map((u) => u.base)); // Lens of Ra doubles the lowest base value
+  const tied = myUnits.filter((u) => u.base === low);
   const lenses = tied.length > 1 ? on("lens_of_ra").filter((l) => !gone.has(l.uid)) : [];
   const own = items.filter((x) => ON_UNVEILING.has(x.id));
   const order = [...own].sort((a, b) => {
@@ -210,7 +210,7 @@ export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, 
       )}
       {lenses.map((l) => (
         <div key={l.uid} className="choice"><b>{nameOf("lens_of_ra", lang)} ({l.owner})</b>{" "}
-          <label>{t("Tie for the highest base value: double", "Égalité pour la plus haute valeur de base : doubler")}{" "}
+          <label>{t("Tie for the lowest base value: double", "Égalité pour la plus basse valeur de base : doubler")}{" "}
             <select value={(choices[`lens:${l.uid}`] as string) ?? ""} onChange={(ev) => setChoice(`lens:${l.uid}`, ev.target.value || undefined)}>
               <option value="">{t("the first", "le premier")}</option>
               {tied.map((u) => <option key={u.uid} value={u.uid}>{named.some((x) => x.uid === u.uid) ? itemLabel(u.uid) : u.name}</option>)}
@@ -226,6 +226,6 @@ export function hasUnveilChoices(sales: { sale: SaleNode[] }[], mine: SaleNode[]
   const items = walkSale(mine).map((w) => effectiveCard(w.node, mine, catalog).id);
   if (!items.length) return false;
   const anywhere = (id: string) => sales.some((s) => walkSale(s.sale).some((w) => effectiveCard(w.node, s.sale, catalog).id === id && (id === "eye_of_ra" || !gone.has(w.node.uid))));
-  const top = Math.max(...myUnits.map((u) => u.base));
-  return anywhere("eye_of_ra") || items.filter((id) => ON_UNVEILING.has(id)).length > 1 || (anywhere("lens_of_ra") && myUnits.filter((u) => u.base === top).length > 1);
+  const low = Math.min(...myUnits.map((u) => u.base)); // Lens of Ra doubles the lowest base value
+  return anywhere("eye_of_ra") || items.filter((id) => ON_UNVEILING.has(id)).length > 1 || (anywhere("lens_of_ra") && myUnits.filter((u) => u.base === low).length > 1);
 }

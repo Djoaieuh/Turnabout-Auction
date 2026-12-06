@@ -63,7 +63,7 @@ Every phase ends the same way: each player presses **Ready** (next to their name
 
 2. **Draw:** your new cards appear in the middle of the table. Click the ones to hide in your reserve (up to 4), then Ready. Nobody's cards land on the table until everyone is ready.
 3. **Trade:** talk on Discord. Hand over cards and gold with **Tools** (top right): give a card face up or face down, give gold. Hover a reserve card and press Reveal to put it on display.
-4. **Sell:** click cards in your hand to put them up for sale in the middle. Click a card in your sale to store or attach cards, choose what a Forgery copies, or take it back. Choices made *before unveiling* (Obsidian Dagger, Torch of the Last Day, Yin-Yang Medallion) appear under your sale; only you see them, and set-aside cards are marked in your hand. Nobody sees your sale until everyone is ready.
+4. **Sell:** click cards in your hand to put them up for sale in the middle. Click a card in your sale to store or attach cards, or take it back. Choices made *before unveiling* (Obsidian Dagger, Torch of the Last Day, Yin-Yang Medallion) appear under your sale; only you see them, and set-aside cards are marked in your hand. Nobody sees your sale until everyone is ready.
 5. **Results (the unveiling):** every sale is shown with a value on each card; hover a card for its breakdown. Open your sale to answer what the unveiling asks (what you destroy for each Eye of Ra, the order of your own *On unveiling* effects, a Lens of Ra tie) and your "of your choice" decisions, check the numbers, then Ready. When everyone is, gold is paid, *After the sale* effects happen, sold cards go to the discard pile and the next turn starts.
 
 After turn 5 the standings and winner are shown.
@@ -123,6 +123,7 @@ npm run simulate -- --bots mixed          2 smart + 2 random bots per table (to 
 npm run simulate -- --bots versus         2 smart + 2 basic bots (to check the traders)
 npm run simulate -- --bots smart,basic,basic,basic   any line-up; seats turn from game to game
 npm run simulate -- --rounds 3            fewer rounds of negotiation per trading phase (default 6)
+npm run tune                               tune the bots' habits by playing them against each other (see below)
 npm run simulate -- --players 3           3 players
 npm run simulate -- --workers 4           processor cores to use (default: all but one)
 npm run simulate -- --cards other.json    another cards.json
@@ -152,18 +153,27 @@ Each run writes a folder in `sim/` (never on GitHub): **`report.html`** (open it
 **How smart bots trade** (`src/sim/trader.ts`):
 - They label the artefacts on their display, and the labels are public: **keep** (never for sale), **maybe**, or **sell** (it won't sell them, and it would rather draw a new card). Bots don't ask for what's marked keep.
 - They look at every artefact on the other displays and work out, with the real sale engine, what each deal would do to their hand: buying a card, buying two from one player, swapping in a card they don't want, or selling one of theirs.
-- They guess, from the other player's display only, how much the deal helps that player. Helping a rival costs them part of what the rival gains: more for a rival ahead of them, most for the leader and on the last turn. That sets their limit: the most they'll pay, or the least they'll take.
+- They guess, from the other player's display only, how much the deal helps that player. Helping a rival costs them part of what the rival gains (a little more for a rival ahead of them, the leader, or on the last turn, but standings don't decide every trade). That sets their limit: the most they'll pay, or the least they'll take.
+- Someone who asks for a card wants it: they charge at least half of what it's worth to the buyer (their guess, or the card's base value + 40 if that's more), First Trade Commission or not. A card they dump on their own, that's useless to them and helps the other player little, can go for free.
 - They haggle: open well below their limit (if 100 is their most, they may open at 20), counter-offer when an offer isn't good enough, give up part of the gap each time, and accept when the other side meets them or patience runs out. Face-down cards can't be asked for back, so an offer with face-down cards is only accepted or refused.
-- They keep a **shopping list**: they imagine their hand with every card on the table that might be for sale, find the best sale they could make, and go after the pieces, most important first. They don't count on getting everything: a piece is worth what it adds on its own, plus half of what it would add to the whole plan. The list is redone after every trade and refusal.
+- They keep a **shopping list**: they imagine their hand with the cards on the table that might be for sale (the 16 most promising), find the best sale they could make, and go after the pieces, most important first. They don't count on getting everything: a piece is worth what it adds on its own, plus half of what it would add to the whole plan. The list is redone whenever anything changes on the board, so pieces gain and lose value as trades happen, and a card its owner refused to sell drops out of the plan.
+- They haggle with cards too: asked for a card they keep, they offer another one the buyer would want instead; buying, they may throw in a card they don't need rather than more gold. When a negotiation is stuck a few gold apart, they meet in the middle.
+- They reveal face-down cards they don't need when another player clearly wants them, to sell them.
+- They plan ahead for the last turn: a Calendar Stone, Torch of the Last Day, Prophetic Scroll or Emperor's Sealed Urn kept for later is worth what it will be worth then.
+- They play for the places they can still reach: a rival they can no longer catch (or who can no longer catch them) matters much less. When first place is out of reach, the goal becomes the places around them, such as not being last.
 - They judge every deal quickly first, then take a careful second look at the best few, and at any offer before they agree to it, so they don't miss (or sell off) a combo.
 - They don't flip a card they bought this turn unless the profit is clear.
 - Early in the trading they hold on to cards they might still need for a play they haven't found yet (more for flexible cards that store or attach, and for high base values). That fades as trades happen: after about three trades, a card that's useless to them and won't help the other player much can go for free. The First Trade Commission counts in full.
-- Paying with a card they don't need beats paying with gold: every purchase they consider also comes in a version paid with their least useful card.
+- Paying with a card they don't need beats paying with gold: every purchase they consider also comes in a version paid with their least useful card. A card their best imagined sale needs is never used as payment or sold off as spare.
+- Big pieces first: they rank deals by expected profit plus half of what the card is worth to them, and their two biggest targets always get a careful look on their own (even after a bundle including them was refused).
+- They price next turn's draws: every card drawn more or less next turn (Mummy's Sarcophagus, Dionysus's Wine Cup, Necklace of Quetzalcoatl) is worth a typical draw, when planning a sale and when choosing what the Eye of Ra destroys.
 - They always think of storing and attaching when they weigh a trade and when they make their final sale (a card bought for a combo is never forgotten).
 - They keep their word: an offer that meets their own last asking price is accepted. And every valuation in a turn uses the same dice, so comparing two hands measures the cards, not luck.
 - They try to get rid of cards they won't sell (to someone who needs them, or face down with a little gold), since fewer cards in hand means more cards drawn.
 - When a deal falls through they remember it, and look for the next best deal on the board as it now stands. After a refusal they wait a round before proposing to that player again (the 15-second wait in the online game).
 - The **basic** bots sell the same way but make simple take-it-or-leave-it offers: the earlier bots, kept to check that the traders play better (`--bots versus`).
+
+**Tuning the bots** (`npm run tune`): plays bots with slightly different habits (how much they keep, how greedy, eager, spiteful, how cheeky their first offer, how fast they give ground, how patient) against the current best, and keeps what wins. A challenger must win clearly more than its fair share, then do it again in fresh games. The winner is saved in `data/bot-personality.json`, and every simulation uses it from then on (delete the file to go back). The default run is about 3,000 games; `npm run tune -- --rounds 4 --challengers 4 --games 40` is shorter.
 
 **Limits, for now:** bots don't bluff, don't lie about their labels, don't negotiate in chat, and don't reveal reserve cards to sell them, so cards that reward reading people (Company Ledger, Exotic Vase, Pot of Moderation, Torch of Olympia, Shadow Purse) are measured less reliably. A card whose text changed but whose code wasn't updated is played without its effect.
 
@@ -206,6 +216,6 @@ The table shows Joe's finished card renders from the `cards` folder (`artDir` in
 npm test
 ```
 
-`tests/sell.test.ts` holds the 11 sample sales Joe checked (three of them recomputed for 0.2, noted in the file), the rulebook examples, the rulings and the 0.2 changes. It reads `data/cards.json`, so after a card edit, re-import first: a test that then fails points at a card whose handler needs updating. `tests/import.test.ts` uses small invented cards in `tests/fixtures`. When `config.json` (or the `VAULT_DIR` environment variable) points to the vault, one more test imports the real cards and checks there are no errors.
+`tests/sell.test.ts` holds the sample sales Joe checked (some recomputed for 0.2 and 0.3, noted in the file; the Forgery one was dropped in 0.3), the rulebook examples, the rulings and the 0.2 and 0.3 changes. It reads `data/cards.json`, so after a card edit, re-import first: a test that then fails points at a card whose handler needs updating. `tests/import.test.ts` uses small invented cards in `tests/fixtures`. When `config.json` (or the `VAULT_DIR` environment variable) points to the vault, one more test imports the real cards and checks there are no errors.
 
 Joe's rulings for the calculator are in `docs/rulings.md`. Game records from before 0.1 are not used as test data.

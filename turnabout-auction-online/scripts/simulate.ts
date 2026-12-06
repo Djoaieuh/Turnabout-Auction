@@ -16,16 +16,16 @@
 //
 // Writes sim/<date-time>/: report.html (open it in a browser), cards.csv, sets.csv, eras.csv, games.csv, summary.json,
 // and games.json.gz (every game's record, for --from).
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { Worker } from "node:worker_threads";
 import { gunzipSync, gzipSync } from "node:zlib";
 import type { Card } from "../src/cards/types.js";
 import { BOT_KINDS, type BotKind } from "../src/sim/bots.js";
-import { playGame, seatBots, type GameRecord, type SimOptions } from "../src/sim/game.js";
+import type { GameRecord, SimOptions } from "../src/sim/game.js";
 import { findCards, focusHtml } from "../src/sim/focus.js";
+import { runGames } from "../src/sim/pool.js";
 import { reportHtml } from "../src/sim/report.js";
 import { computeStats, statsCsv } from "../src/sim/stats.js";
 
@@ -55,10 +55,14 @@ if (focus.missing.length) {
 }
 const stamp = new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 13);
 const out = args.get("out") ?? from ?? join(root, "sim", stamp);
-// "mixed" and line-ups are resolved for each game (seatBots)
+// "mixed" and line-ups are resolved for each game (lineUp)
+// the bots' habits: tuned ones (npm run tune) if there are any
+const tunedFile = new URL("../data/bot-personality.json", import.meta.url);
+const tuned = existsSync(tunedFile) ? (JSON.parse(readFileSync(tunedFile, "utf8")).personality as Record<string, number>) : null;
 const opts: SimOptions = {
   cards: data.cards, version: data.version, tradeRounds: num("rounds", 6), rotate: !!lineUp,
   bots: (lineUp ?? Array.from({ length: players }, () => kind)) as BotKind[],
+  ...(tuned ? { centres: Array.from({ length: players }, () => tuned) } : {}),
 };
 
 const t0 = Date.now();
@@ -81,43 +85,16 @@ console.log(`Report: ${join(out, "report.html")}`);
 for (const c of focus.found) console.log(`Focus on ${c.name}: ${join(out, `focus-${c.id}.html`)}`);
 
 async function simulate(): Promise<GameRecord[]> {
-  console.log(`Simulating ${games} games: ${players} ${kind} bots, cards ${data.version ?? "?"}, seed ${seed}, ${workers} worker${workers > 1 ? "s" : ""}.`);
+  console.log(`Simulating ${games} games: ${players} ${kind} bots, cards ${data.version ?? "?"}, seed ${seed}, ${workers} worker${workers > 1 ? "s" : ""}${tuned ? ", tuned habits (data/bot-personality.json)" : ""}.`);
   const seeds = Array.from({ length: games }, (_, i) => seed + i);
-  const batch = Math.max(1, Math.min(25, Math.ceil(games / (workers * 4))));
-  const done: GameRecord[] = [];
-  let next = 0;
   let shown = 0;
-  await new Promise<void>((finished) => {
-    let running = workers;
-    for (let w = 0; w < workers; w++) {
-      const worker = new Worker(new URL("../src/sim/worker.ts", import.meta.url), { workerData: opts, execArgv: process.execArgv });
-      const feed = () => {
-        if (next >= seeds.length) { worker.postMessage("stop"); return; }
-        worker.postMessage({ seeds: seeds.slice(next, next + batch) });
-        next += batch;
-      };
-      worker.on("message", (rs: GameRecord[]) => {
-        done.push(...rs);
-        const now = Date.now();
-        if (now - shown > 2000 || done.length === games) {
-          shown = now;
-          const per = (now - t0) / done.length;
-          process.stdout.write(`\r  ${done.length}/${games} games · ${Math.round(((games - done.length) * per) / 1000)} s left   `);
-        }
-        feed();
-      });
-      worker.on("error", (e: Error) => console.warn(`\n  A worker stopped (${e.message}); its games will run here instead.`));
-      worker.on("exit", () => { if (--running === 0) finished(); });
-      feed();
+  const done = await runGames(opts, seeds, workers, (n) => {
+    const now = Date.now();
+    if (now - shown > 2000 || n === games) {
+      shown = now;
+      process.stdout.write(`\r  ${n}/${games} games · ${Math.round(((games - n) * (now - t0)) / n / 1000)} s left   `);
     }
   });
   process.stdout.write("\n");
-  // games a worker couldn't play (if workers can't start on this computer): play them here, one by one
-  const have = new Set(done.map((x) => x.seed));
-  const missing = seeds.filter((x) => !have.has(x));
-  if (missing.length) {
-    console.log(`  Playing ${missing.length} games without workers…`);
-    for (const sd of missing) done.push(playGame(sd, { ...opts, bots: seatBots(opts.bots, sd, opts.rotate) }));
-  }
   return done;
 }

@@ -117,8 +117,8 @@ const h: Record<string, Partial<Handler>> = {
       for (const u of allUnits(ctx)) mult(u, 2, i);
     },
   },
-  golden_scarab: { mult(i) { mult(i, 3, i); } },
-  // In each player's sale, the artefact with the highest base value (after base value changes) is doubled, tripled if Egyptian.
+  golden_scarab: { mult(i) { mult(i, 2, i); } },
+  // In each player's sale, the artefact with the lowest base value (after base value changes) is doubled, tripled if Egyptian.
   // Royal Doubloons count as 4 artefacts of a quarter of its base value. On a tie, that sale's owner chooses.
   lens_of_ra: {
     conditions(i, ctx) { i.conds = ctx.players.filter((p) => unitsOf(p).length).map((p) => egyptian(lensTarget(i, p).item)); },
@@ -237,7 +237,7 @@ const h: Record<string, Partial<Handler>> = {
     },
     flat(i) {
       if (!i.conds[0]) return;
-      for (const x of mine(i)) { flat(x, 20, i); if (i.conds[1]) flat(x, 20, i); }
+      for (const x of mine(i)) { flat(x, 30, i); if (i.conds[1]) flat(x, 30, i); }
     },
   },
   midass_coin: {
@@ -288,7 +288,7 @@ const h: Record<string, Partial<Handler>> = {
       const top = Math.max(...sizes.map((x) => x.n));
       const tied = sizes.filter((x) => x.n === top).map((x) => x.s);
       const most = tied.length > 1 ? choice<string>(i, undefined, tied[0], L(`${cardLabel(i.card)}: ${and(tied)} are tied. Choose the Set you're selling the most of.`, `${cardLabel(i.card)} : ${and(tied.map((t) => setLabel(t)))} sont à égalité. Choisissez la collection dont vous vendez le plus.`)) : tied[0];
-      for (const x of mine(i)) if (x.card.set !== most) flat(x, 30, i);
+      for (const x of mine(i)) if (x.card.set !== most) flat(x, 20, i);
     },
   },
   emperors_katana_stand: {
@@ -303,14 +303,13 @@ const h: Record<string, Partial<Handler>> = {
     flat(i) {
       const n = count(i.owner) - 1;
       if (count(i.owner) >= 7) {
-        flat(i, 10 * n, i);
         for (const x of others(i)) flat(x, 10, i);
       } else flat(i, 30 * n, i);
     },
   },
   golden_daruma: {
     flat(i) {
-      const unmet = mine(i).filter((x) => x.active && x.automated).reduce((s, x) => s + x.conds.filter((c) => !c).length, 0);
+      const unmet = mine(i).filter((x) => x.active && x.automated && x.conds.some((c) => !c)).length;
       for (const x of mine(i)) flat(x, 20 * unmet, i);
     },
   },
@@ -329,7 +328,7 @@ const h: Record<string, Partial<Handler>> = {
   },
   temple_bell: {
     conditions(i) { i.conds = [count(i.owner) <= 5]; },
-    flat(i) { if (i.conds[0]) for (const x of mine(i)) flat(x, maxKeptBase(i.owner), i); },
+    flat(i) { if (i.conds[0]) for (const x of mine(i)) flat(x, Math.floor(maxKeptBase(i.owner) / 2), i); },
   },
 
   // ---------------- Aztec Empire ----------------
@@ -456,13 +455,13 @@ function highestMine(i: Item, ctx: Ctx): Item[] {
   const top = Math.max(...allUnits(ctx).map((u) => u.base));
   return mine(i).filter((x) => x.units.some((u) => u.base === top));
 }
-/** Lens of Ra: the unit with the highest base value in p's sale; on a tie, p's choice (`lens:<Lens uid>`). */
+/** Lens of Ra: the unit with the lowest base value in p's sale; on a tie, p's choice (`lens:<Lens uid>`). */
 function lensTarget(i: Item, p: Player): Unit {
   const units = unitsOf(p);
-  const top = Math.max(...units.map((u) => u.base));
+  const top = Math.min(...units.map((u) => u.base));
   const tied = units.filter((u) => u.base === top);
   if (tied.length === 1) return tied[0];
-  const uid = choice<string>(p, `lens:${i.uid}`, tied[0].uid, L(`${cardLabel(i.card)} (${i.owner.id}): several of your artefacts share the highest base value. Choose the one it doubles.`, `${cardLabel(i.card)} (${i.owner.id}) : plusieurs de vos artéfacts ont la plus haute valeur de base. Choisissez celui qu'elle double.`));
+  const uid = choice<string>(p, `lens:${i.uid}`, tied[0].uid, L(`${cardLabel(i.card)} (${i.owner.id}): several of your artefacts share the lowest base value. Choose the one it doubles.`, `${cardLabel(i.card)} (${i.owner.id}) : plusieurs de vos artéfacts ont la plus basse valeur de base. Choisissez celui qu'elle double.`));
   return tied.find((u) => u.uid === uid) ?? tied[0];
 }
 function katanaEra(i: Item): string | null {

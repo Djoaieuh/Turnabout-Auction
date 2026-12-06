@@ -18,7 +18,8 @@
     "export-games": "tsx scripts/export-games.ts",
     "server": "tsx watch server/index.ts",
     "serve": "tsx server/index.ts",
-    "simulate": "tsx scripts/simulate.ts"
+    "simulate": "tsx scripts/simulate.ts",
+    "tune": "tsx scripts/tune.ts"
   },
   "author": "",
   "license": "MIT",

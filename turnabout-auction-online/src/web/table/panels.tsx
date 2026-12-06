@@ -335,7 +335,7 @@ function SaleBuilder({ view, lang, sale }: { view: PlayerView; lang: Lang; sale:
       {sale.sale.length === 0
         ? <p className="panel-text">{t("Click cards in your reserve or display to add them. Nobody sees your choice until everyone has confirmed. At most 2 Sets.", "Cliquez sur des cartes de votre réserve ou de votre vitrine pour les ajouter. Personne ne voit votre choix avant que tout le monde ait confirmé. 2 collections au maximum.")}</p>
         : <div className="lots">{sale.sale.map((n) => <Lot key={n.uid} node={n} />)}</div>}
-      {!locked && sale.sale.length > 0 && !secretOnes.length && <p className="panel-text small">{t("Click a card in your sale to store or attach cards, choose what a Forgery copies, or take it out.", "Cliquez sur une carte de votre vente pour y stocker ou y attacher des cartes, choisir ce que copie un Faux, ou la retirer.")}</p>}
+      {!locked && sale.sale.length > 0 && !secretOnes.length && <p className="panel-text small">{t("Click a card in your sale to store or attach cards, or take it out.", "Cliquez sur une carte de votre vente pour y stocker ou y attacher des cartes, ou la retirer.")}</p>}
       {secretOnes.length > 0 && (
         <fieldset className="choices secret" disabled={locked}>
           <legend>{t("Before unveiling · only you see this", "Avant le dévoilement · vous seul le voyez")}</legend>

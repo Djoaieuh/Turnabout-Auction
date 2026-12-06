@@ -1,0 +1,38 @@
+{
+  "note": "Smart bots' habits, found by npm run tune. Each bot varies around these. Delete this file to go back to the built-in habits.",
+  "personality": {
+    "keepFactor": 0.523,
+    "greed": 11.264,
+    "eagerness": 0.6,
+    "spite": 0.3,
+    "anchor": 0.25,
+    "concede": 0.4,
+    "patience": 6
+  },
+  "history": [
+    {
+      "round": 8,
+      "date": "2026-12-05T18:31:44.774Z",
+      "rate": 0.308,
+      "games": 120,
+      "from": {
+        "keepFactor": 0.7,
+        "greed": 15,
+        "eagerness": 0.6,
+        "spite": 0.3,
+        "anchor": 0.25,
+        "concede": 0.4,
+        "patience": 6
+      },
+      "to": {
+        "keepFactor": 0.523,
+        "greed": 11.264,
+        "eagerness": 0.6,
+        "spite": 0.3,
+        "anchor": 0.25,
+        "concede": 0.4,
+        "patience": 6
+      }
+    }
+  ]
+}

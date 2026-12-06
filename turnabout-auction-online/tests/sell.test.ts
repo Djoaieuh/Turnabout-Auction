@@ -40,7 +40,7 @@ describe("rulebook", () => {
     const lyre = c("lyre_of_apollo");
     const r = one([c("cleopatras_jewelry_box", { stored: [lyre, c("golden_scarab")] }), c("cleopatras_crown")]);
     expect(r.units[1].line).toBe("Base 50, +10 from Cleopatra's Crown, +20 from Cleopatra's Jewelry Box = 80");
-    expect(value(r, "Golden Scarab")).toEqual([(20 + 10 + 10 + 20 + 20) * 3]); // Egyptian: +10, +10 again → 2 gains
+    expect(value(r, "Golden Scarab")).toEqual([(20 + 10 + 10 + 20 + 20) * 2]); // Egyptian: +10, +10 again → 2 gains
     expect(value(r, "Cleopatra's Jewelry Box")).toEqual([40]); // its own gains don't count: it isn't stored in itself
   });
 });
@@ -80,21 +80,17 @@ describe("sample sales Joe checked", () => {
   it("3b. 4 Arts is not exactly 3: 200", () => {
     expect(one([c("marble_bust"), c("marble_head"), c("marble_legs"), c("lyre_of_apollo")]).saleTotal).toBe(200);
   });
-  it("3c. Forgery copying the Marble Head doesn't complete the trio: 300", () => {
-    const head = c("marble_head");
-    const r = one([c("marble_bust"), head, c("convincing_forgery", { copies: head.uid })]);
-    expect(r.units.map((u) => u.value)).toEqual([100, 100, 100]);
-    expect(r.saleTotal).toBe(300);
-  });
+  // 3c (a Convincing Forgery copying the Marble Head) is gone: the Forgery was removed in 0.3.
 
-  it("4a. Golden Buddha with a Royal Doubloons (4 others): 140", () => {
+  // 0.3: Golden Buddha and Mummy's Sarcophagus are base 250 (were 300), so 4a and 4b are 50 and 100 lower than Joe's checks
+  it("4a. Golden Buddha with a Royal Doubloons (4 others): 90", () => {
     const r = one([c("golden_buddha"), c("royal_doubloons")]);
-    expect(value(r, "Golden Buddha")).toEqual([100]);
-    expect(r.saleTotal).toBe(140);
+    expect(value(r, "Golden Buddha")).toEqual([50]);
+    expect(r.saleTotal).toBe(90);
   });
-  it("4b. Smuggling Crate turns off the Statue's and Sarcophagus's effects: 670", () => {
+  it("4b. Smuggling Crate turns off the Statue's and Sarcophagus's effects: 570", () => {
     const r = one([c("hollow_statue", { stored: [c("golden_buddha"), c("mummys_sarcophagus")] }), c("royal_doubloons")]);
-    expect(r.saleTotal).toBe(670);
+    expect(r.saleTotal).toBe(570);
     expect(r.nextTurn).toEqual([]); // no "cannot draw" from a stored Sarcophagus
   });
 
@@ -110,20 +106,22 @@ describe("sample sales Joe checked", () => {
   });
 
   // Joe checked this sale in 0.1, when the Lens of Ra was an attachment taking 10 from everyone and the Jewelry Box doubled
-  // itself. 0.2: Sun Disk gives every artefact 20 and Egyptian ones another 30; Lens of Ra doubles the highest base value
-  // in each sale (tripled if Egyptian); Crown of Ra doubles everything.
+  // itself. 0.2: Sun Disk gives every artefact 20 and Egyptian ones another 30; Crown of Ra doubles everything. 0.3: Lens of Ra
+  // doubles the lowest base value in each sale (tripled if Egyptian); in A's sale the Lens (20) ties the Jewelry Box (20)
+  // and A hasn't chosen, so the Lens triples itself.
   it("6. Sun Disk, Lens of Ra and Crown of Ra across three players", () => {
     const [a, b, cc] = run([
       player("A", [c("sun_disk"), c("lens_of_ra"), c("cleopatras_jewelry_box")]),
       player("B", [c("crown_of_ra"), c("captain_kidds_map_piece")]),
       player("C", [c("dionysuss_wine_cup")]),
     ]).players;
-    expect(value(a, "Sun Disk")).toEqual([(50 + 20 + 30) * 3 * 2]);
-    expect(value(a, "Lens of Ra")).toEqual([(20 + 20 + 30) * 2]);
+    expect(value(a, "Sun Disk")).toEqual([(50 + 20 + 30) * 2]);
+    expect(value(a, "Lens of Ra")).toEqual([(20 + 20 + 30) * 3 * 2]);
     expect(value(a, "Cleopatra's Jewelry Box")).toEqual([140]);
-    expect(value(b, "Crown of Ra")).toEqual([(50 + 20 + 30) * 3 * 2]);
-    expect(value(b, "Captain Kidd's Map Piece")).toEqual([(40 + 20) * 2]);
-    expect([a.total, b.total, cc.total]).toEqual([880, 720, (30 + 20) * 2 * 2]);
+    expect(a.prompts.map((p) => p.uid)).toHaveLength(1); // the tie
+    expect(value(b, "Crown of Ra")).toEqual([(50 + 20 + 30) * 2]);
+    expect(value(b, "Captain Kidd's Map Piece")).toEqual([(40 + 20) * 2 * 2]);
+    expect([a.total, b.total, cc.total]).toEqual([760, 440, (30 + 20) * 2 * 2]);
   });
 
   it("7. Spear of Mercy pays the player with the least gold once everyone has been paid", () => {
@@ -132,9 +130,9 @@ describe("sample sales Joe checked", () => {
       player("B", [], { gold: 1200 }),
       player("C", [], { gold: 700 }),
     ], 4).players;
-    expect(a.total).toBe(320);
+    expect(a.total).toBe(260); // 0.3: Spear of Mercy base 80 (was 100)
     expect(b.total).toBe(0);
-    expect(cc.gold).toEqual([{ source: "Spear of Mercy (A)", amount: 300, afterSale: true }]);
+    expect(cc.gold).toEqual([{ source: "Spear of Mercy (A)", amount: 240, afterSale: true }]);
   });
 
   const olympic = (first: SaleNode) => {
@@ -168,11 +166,12 @@ describe("sample sales Joe checked", () => {
     expect(value(r, "Commander's War Fan")).toEqual([210]);
     expect(r.saleTotal).toBe(320);
   });
-  it("10b. …and at 7 with a Bottomless Rum Barrel: 470", () => {
+  // 0.3: at 7 or more the Fan gains nothing itself; only the other artefacts gain 10 each
+  it("10b. …and at 7 with a Bottomless Rum Barrel: 410", () => {
     const r = one([c("commanders_war_fan"), c("royal_doubloons"), c("smugglers_secret_map"), c("bottomless_rum_barrel")]);
-    expect([value(r, "Commander's War Fan"), value(r, "Smuggler's Secret Map"), value(r, "Bottomless Rum Barrel")]).toEqual([[140], [60], [70]]);
+    expect([value(r, "Commander's War Fan"), value(r, "Smuggler's Secret Map"), value(r, "Bottomless Rum Barrel")]).toEqual([[80], [60], [70]]);
     expect(value(r, "Royal Doubloons")).toEqual([50, 50, 50, 50]);
-    expect(r.saleTotal).toBe(470);
+    expect(r.saleTotal).toBe(410);
   });
 
   it("11. Eclipse Stone on turn 2: 430", () => {
@@ -194,10 +193,6 @@ describe("Rules Audit decisions and later rulings", () => {
   it("Victor's Crown compares against every player's sale", () => {
     const r = run([player("A", [c("victors_crown"), c("lyre_of_apollo")]), player("B", [c("ankh_of_osiris")])]).players[0];
     expect(value(r, "Victor's Crown")).toEqual([50]);
-  });
-  it("Convincing Forgery must copy an artefact in the same sale", () => {
-    const r = one([c("convincing_forgery"), c("lyre_of_apollo")]);
-    expect(r.prompts.map((p) => p.message).join()).toMatch(/must copy/);
   });
   it("Devouring Idol counts artefacts destroyed by Obsidian Skull", () => {
     const r = one([c("obsidian_skull"), c("devouring_idol")], { kept: [held("lyre_of_apollo"), held("satyrs_drum")] });
@@ -240,9 +235,9 @@ describe("Rules Audit decisions and later rulings", () => {
     expect(r.saleTotal).toBe(500);
   });
   it("Tablet of the Oracle counts each If (Scales of Themis has two)", () => {
-    // 2 sets of 3, both Ancient Greece: both of Scales of Themis's Ifs are met → +30 × 2 from the Contract
+    // 2 sets of 3, both Ancient Greece: both of Scales of Themis's Ifs are met → +30 × 2 from the Contract (0.3: Scales gives 30 + 30)
     const r = one([c("tablet_of_the_oracle"), c("scales_of_themis"), c("dionysuss_wine_cup"), c("lyre_of_apollo"), c("pans_flute"), c("satyrs_drum")]);
-    expect(value(r, "Scales of Themis")).toEqual([40 + 40 + 60]);
+    expect(value(r, "Scales of Themis")).toEqual([40 + 30 + 30 + 60]);
   });
   it("your hand is checked after it's destroyed: Obsidian Skull empties it, so Sacrificial Bowl triples", () => {
     const r = one([c("obsidian_skull"), c("sacrificial_bowl")], { kept: [held("lyre_of_apollo")] });
@@ -250,7 +245,7 @@ describe("Rules Audit decisions and later rulings", () => {
   });
   it("Temple Bell and Blessing Charm read the hand after the Dagger has destroyed from it", () => {
     const r = one([c("temple_bell"), c("obsidian_dagger", { uid: "D" })], { kept: [held("ankh_of_osiris", "K"), held("lyre_of_apollo")], choices: { D: "K" } });
-    expect(value(r, "Temple Bell")).toEqual([60 + 50 + 20]); // Ankh (80) is gone, Lyre (50) is the highest left
+    expect(value(r, "Temple Bell")).toEqual([60 + 25 + 20]); // Ankh (80) is gone, Lyre (50) is the highest left: half is 25
   });
   it("Midas's Coin: \"If not\" is a condition too (Tablet of the Oracle counts one per other player)", () => {
     const [a] = run([
@@ -273,20 +268,20 @@ describe("Rules Audit decisions and later rulings", () => {
 });
 
 describe("0.2", () => {
-  it("Golden Scarab triples itself", () => {
-    expect(one([c("golden_scarab")]).saleTotal).toBe(60);
+  it("Golden Scarab doubles itself (0.3; tripled in 0.2)", () => {
+    expect(one([c("golden_scarab")]).saleTotal).toBe(40);
   });
   it("Forged Royal Seal: your other artefacts with base value 40 or less gain 40", () => {
     const r = one([c("forged_royal_seal"), c("captain_kidds_map_piece"), c("sealed_treasure_chest")]);
     expect([value(r, "Captain Kidd's Map Piece"), value(r, "Sealed Treasure Chest"), value(r, "Forged Royal Seal")]).toEqual([[80], [80], [30]]);
   });
-  it("Lens of Ra: highest base value in every sale, tripled if Egyptian; a tie is the owner's choice", () => {
+  it("Lens of Ra: lowest base value in every sale (0.3), tripled if Egyptian; a tie is the owner's choice", () => {
     const m1 = c("marble_bust", { uid: "m1" }), m2 = c("marble_head", { uid: "m2" });
     const res = run([
       player("A", [c("lens_of_ra", { uid: "lens" }), c("mummys_mask")]),
       player("B", [m1, m2]),
     ]).players;
-    expect(value(res[0], "Mummy's Mask")).toEqual([360]); // Egyptian: ×3
+    expect([value(res[0], "Lens of Ra"), value(res[0], "Mummy's Mask")]).toEqual([[60], [120]]); // the Lens (20) is the lowest; Egyptian: ×3
     expect(res[1].units.map((u) => u.value)).toEqual([100, 50]); // tie: the first, until B chooses
     expect(res[1].prompts.map((p) => p.uid)).toEqual(["lens:lens"]);
     const chosen = run([player("A", [c("lens_of_ra", { uid: "lens" })]), player("B", [m1, m2], { choices: { "lens:lens": "m2" } })]).players[1];
@@ -294,8 +289,8 @@ describe("0.2", () => {
     expect(chosen.prompts).toEqual([]);
   });
   it("two Lenses of Ra each double", () => {
-    const r = one([c("lens_of_ra"), c("lens_of_ra"), c("champions_chariot")]);
-    expect(value(r, "Champion's Chariot")).toEqual([600]);
+    const r = one([c("lens_of_ra"), c("lens_of_ra"), c("royal_doubloons")]); // a Doubloon unit (10) is the lowest
+    expect(value(r, "Royal Doubloons")).toEqual([40, 10, 10, 10]);
   });
   it("Eye of Ra goes first: every player destroys one sold artefact for 2× its base value, and it's no longer sold", () => {
     const eye = c("eye_of_ra", { uid: "eye" });
@@ -319,7 +314,7 @@ describe("0.2", () => {
   it("Serpent's Eye caps only the sale: gold from the Eye of Ra isn't capped", () => {
     const r = one([c("serpents_eye"), c("eye_of_ra", { uid: "eye" }), c("mummys_sarcophagus", { uid: "s" }), c("mummys_sarcophagus"), c("mummys_sarcophagus")], { choices: { "eye:eye": "s" } });
     expect(r.saleTotal).toBe(500);
-    expect(r.total).toBe(500 + 600);
+    expect(r.total).toBe(500 + 500); // 2 × the Sarcophagus's base value (250 since 0.3)
   });
   it("Obsidian Dagger is optional; the artefact it sets aside is destroyed during the sale", () => {
     expect(one([c("obsidian_dagger")], { kept: [held("lyre_of_apollo")] }).saleTotal).toBe(30);
@@ -347,14 +342,14 @@ describe("0.2", () => {
   });
   it("Yin-Yang Medallion swaps the base values of 2 artefacts you are selling", () => {
     const r = one([c("yin_yang_medallion", { uid: "Y" }), c("golden_buddha", { uid: "B" }), c("golden_scarab", { uid: "S" })], { choices: { Y: ["B", "S"] } });
-    expect(value(r, "Golden Scarab")).toEqual([900]);
+    expect(value(r, "Golden Scarab")).toEqual([500]); // base 250 (the Buddha's), doubled
     expect(value(r, "Golden Buddha")).toEqual([0]); // 20 − 2 × 50
   });
   it("the Yin-Yang swap happens before unveiling, so the Eye of Ra pays on the swapped base value", () => {
     const r = one([c("yin_yang_medallion", { uid: "Y" }), c("golden_buddha", { uid: "B" }), c("golden_scarab", { uid: "S" }), c("eye_of_ra", { uid: "E" })],
       { choices: { Y: ["B", "S"], "eye:E": "B" } });
     expect(r.gold[0].amount).toBe(40); // the Buddha's base value is 20 by then
-    expect(value(r, "Golden Scarab")).toEqual([900]);
+    expect(value(r, "Golden Scarab")).toEqual([500]);
   });
   it("Eye of Ra destroys the Obsidian Dagger: its set-aside artefact isn't destroyed and goes back to the hand", () => {
     const r = one([c("obsidian_dagger", { uid: "D" }), c("eye_of_ra", { uid: "E" }), c("sacrificial_bowl")],
@@ -377,9 +372,9 @@ describe("0.2", () => {
     expect(r.gold.map((g) => g.amount)).toEqual([80, 100]);
   });
   it("Spear of Mercy reads gold once everyone is paid, before any After the sale effect (two Spears pay the same player)", () => {
-    const [a, b] = run([player("A", [c("spear_of_mercy"), c("spear_of_mercy")], { gold: 500 }), player("B", [], { gold: 1000 })]).players;
-    expect(a.saleTotal).toBe(600); // A has 1100 after the sale, B 1000
-    expect(b.gold.map((g) => g.amount)).toEqual([300, 300]);
+    const [a, b] = run([player("A", [c("spear_of_mercy"), c("spear_of_mercy")], { gold: 600 }), player("B", [], { gold: 1000 })]).players;
+    expect(a.saleTotal).toBe(480); // A has 1080 after the sale, B 1000
+    expect(b.gold.map((g) => g.amount)).toEqual([240, 240]);
   });
   it("Cleopatra's Mirror and Pearls give Egyptian artefacts the bonus again", () => {
     const r = one([c("cleopatras_mirror"), c("cleopatras_mirror"), c("cleopatras_pearls", { uid: "P" })], { choices: { P: "P" } });
@@ -388,8 +383,13 @@ describe("0.2", () => {
   });
   it("Spear of Mercy: least gold after everyone has been paid, not before", () => {
     const [a, b] = run([player("A", [c("spear_of_mercy")], { gold: 500 }), player("B", [], { gold: 700 })]).players;
-    expect(a.total).toBe(300);
-    expect(b.gold).toEqual([{ source: "Spear of Mercy (A)", amount: 300, afterSale: true }]);
+    expect(a.total).toBe(240);
+    expect(b.gold).toEqual([{ source: "Spear of Mercy (A)", amount: 240, afterSale: true }]);
+  });
+  it("Golden Daruma counts each artefact with an unmet condition once (0.3)", () => {
+    // Midas's Coin with two other players: one "If" per player is unmet (2 in all), but the Coin is 1 artefact → +20
+    const [a] = run([player("A", [c("midass_coin"), c("golden_daruma")], { gold: 600 }), player("B", [], { gold: 900 }), player("C", [], { gold: 300 })]).players;
+    expect(value(a, "Golden Daruma")).toEqual([20 + 20 + 20]); // +20 Midas (less gold than B), +20 Daruma
   });
   it("Necklace of Quetzalcoatl destroys 2 at the end of next turn's draw phase", () => {
     expect(one([c("necklace_of_quetzalcoatl")]).nextTurn[0].draw).toEqual([{ player: "A", destroy: 2 }]);

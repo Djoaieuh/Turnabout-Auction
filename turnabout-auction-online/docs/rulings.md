@@ -98,3 +98,13 @@ All 11 sample sales in `docs/sample-sales.md` were checked and confirmed by Joe 
 - **Necklace of Quetzalcoatl:** at the end of next turn's draw phase, after everyone has placed their cards, even if you couldn't draw. It counts for the Devouring Idol.
 - **Emperor's Sealed Urn:** two conditions ("last turn", "still in your hand"); a sold Urn meets at most the first.
 - **Containers and attachments:** a container can't be stored inside another; an artefact has at most 1 attachment. Checked when you confirm your sale.
+
+## Version 0.3 (from Changelog.md, 2026-12-06)
+
+0.3 changes cards only; the rules above still apply. Convincing Forgery is gone, so ignore what's said about it above (the code still understands it, for old games).
+
+- **Lens of Ra:** now the **lowest** base value in each sale (after base value changes), doubled, tripled if Egyptian. Royal Doubloons are still 4 artefacts of a quarter of its base value, so a Doubloon unit is often the target. On a tie, that sale's owner chooses.
+- **Golden Daruma:** +20 to all your artefacts **for each artefact with an unmet condition**. An artefact counts once however many of its conditions are unmet (Royal Seal, Midas's Coin, the Arts cards, Sealed Urn count 1 each). Cards that lost their effects still don't count.
+- **Commander's War Fan:** with 7 or more artefacts sold (the Fan included), the Fan gains nothing for itself and your other artefacts gain 10 each instead.
+- **Temple Bell:** half the highest base value in your hand, rounded down.
+- **Golden Scarab** ×2, **Rearguard Banner** +20, **Scales of Themis** +30 and +30 more.

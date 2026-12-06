@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Card } from "../src/cards/types.js";
 import type { GameState } from "../src/game/types.js";
-import { playGame, seatBots } from "../src/sim/game.js";
+import { lineUp, playGame, seatBots } from "../src/sim/game.js";
 import { boost, computeStats, wilson } from "../src/sim/stats.js";
 import { findCards, focusHtml } from "../src/sim/focus.js";
+import { nextTurnValue } from "../src/sim/evaluate.js";
 
 const data = JSON.parse(readFileSync(new URL("../data/cards.json", import.meta.url), "utf8")) as { version: string; cards: Card[] };
 const opts = (bots: ("smart" | "basic" | "random")[]) => ({ cards: data.cards, version: data.version, bots });
@@ -71,10 +72,21 @@ describe("simulation", () => {
     expect(html).toContain("The 20 highest");
     expect(html).toContain(sold.lines[0].replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"));
   }, 30_000);
+  it("bots price next turn's draws: a sold Sarcophagus costs the whole draw, a Wine Cup gives one more", () => {
+    const res = (draw: object[]) => ({ players: [{ id: "p1", units: [], saleTotal: 0, gold: [], total: 0, destroyed: [], prompts: [], manual: [], nextTurn: [{ source: "x", effect: "", draw }] }] }) as never;
+    expect(nextTurnValue(res([{ player: "p1", none: true }]), "p1", 3, 50, false)).toBe(-300); // 6 cards not drawn
+    expect(nextTurnValue(res([{ player: "p1", extra: 1 }]), "p1", 3, 50, false)).toBe(50);
+    expect(nextTurnValue(res([{ player: "p2", none: true }]), "p1", 3, 50, false)).toBe(0); // someone else's
+    expect(nextTurnValue(res([{ player: "p1", none: true }]), "p1", 3, 50, true)).toBe(0); // no next turn
+  });
   it("a line-up turns one seat per game", () => {
     expect(seatBots(["smart", "basic", "basic", "basic"], 0, true)).toEqual(["smart", "basic", "basic", "basic"]);
     expect(seatBots(["smart", "basic", "basic", "basic"], 1, true)).toEqual(["basic", "basic", "basic", "smart"]);
     expect(seatBots(["smart", "basic"], 7)).toEqual(["smart", "basic"]);
+    // habits and labels turn with the bots (the tuner's challenger keeps its habits whatever its seat)
+    const o = lineUp({ ...opts(["smart", "smart", "smart", "smart"]), rotate: true, centres: [{ greed: 99 }, null, null, null], tags: ["c", "x", "x", "x"] }, 1);
+    expect(o.tags).toEqual(["x", "x", "x", "c"]);
+    expect(o.centres![3]).toEqual({ greed: 99 });
   });
   it("a sold artefact records its value and what it added", () => {
     const g = playGame(3, opts(["smart", "smart", "smart", "smart"]));
