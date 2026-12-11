@@ -2,7 +2,8 @@ export const NO_ERA = "N/A";
 
 export type Keyword =
   | { kind: "Attachment"; target: string } // "Any", an Era adjective/name, or a Set name
-  | { kind: "Container"; size: number };
+  | { kind: "Container"; size: number }
+  | { kind: "Priority"; value: number }; // "Priority +1" (Step 2: Actions), "Priority −2" (Step 4: After the sale)
 
 export interface Card {
   /** Stable id from the English name, e.g. "serpent_locket". Also the art file name. */

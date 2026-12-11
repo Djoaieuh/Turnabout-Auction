@@ -4,7 +4,7 @@
 // reserve (as a hand) at the marble table, Ready at the bottom right.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { SaleNode } from "../../engine/types.js";
-import { effectiveCard, saleProblems, secretProblems, walkSale } from "../../game/validate.js";
+import { effectiveCard, saleProblems, walkSale } from "../../game/validate.js";
 import type { Action, CardInst, PlayerView, PublicPlayer } from "../../game/types.js";
 import { catalog, eraName, type Lang } from "../shared.js";
 import { inLang, setLabel } from "../../i18n.js";
@@ -189,11 +189,6 @@ function Lobby({ view, send, lang, invite, copied, copyInvite }: { view: PlayerV
 
 export interface SaleDraft {
   sale: SaleNode[];
-  /** Choices made before unveiling, in secret with the sale (Dagger, Torch, Yin-Yang Medallion), by card uid. */
-  secret: Record<string, unknown>;
-  setSecret: (uid: string, v: unknown) => void;
-  /** Artefacts from the hand set aside by the Dagger or the Torch. */
-  setAside: Set<string>;
   problems: string[];
   hide: string[];
   selected: Set<string>;
@@ -215,7 +210,6 @@ function useSaleDraft(view: PlayerView, send: Send): SaleDraft {
   const { lang } = useT();
   const m = view.mine;
   const [sale, setSale] = useState<SaleNode[]>(m.sale);
-  const [secret, setSecretAll] = useState<Record<string, unknown>>(m.secret ?? {});
   const [hide, setHide] = useState<string[]>(m.pendingReserve ?? []);
   const key = `${view.turn}:${view.phase}`;
   const last = useRef(key);
@@ -223,28 +217,13 @@ function useSaleDraft(view: PlayerView, send: Send): SaleDraft {
     if (last.current === key) return;
     last.current = key;
     setSale(m.sale);
-    setSecretAll(m.secret ?? {});
     setHide(m.pendingReserve ?? []);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const push = (s: SaleNode[], sec: Record<string, unknown>) => { if (view.phase === "sell" && !m.locked) send({ type: "setSale", sale: s, secret: sec }); };
-  // a card taken out of the sale takes its secret choice with it
-  const keep = (s: SaleNode[], sec: Record<string, unknown>) => { const ids = new Set(walkSale(s).map((w) => w.node.uid)); return Object.fromEntries(Object.entries(sec).filter(([k]) => ids.has(k))); };
-  const change = (f: (s: SaleNode[]) => SaleNode[]) => setSale((s) => { const n = f(s); const sec = keep(n, secret); setSecretAll(sec); push(n, sec); return n; });
-  const hand = [...m.reserve, ...m.display];
-  const last5 = view.turn >= view.lastTurn || walkSale(sale).some((w) => effectiveCard(w.node, sale, catalog).id === "eclipse_stone");
-  const setAside = new Set(Object.entries(secret).filter(([k]) => {
-    const n = walkSale(sale).find((w) => w.node.uid === k)?.node;
-    return n && ["obsidian_dagger", "torch_of_the_last_day"].includes(effectiveCard(n, sale, catalog).id);
-  }).flatMap(([, v]) => (Array.isArray(v) ? v : [v]) as string[]));
+  const push = (s: SaleNode[]) => { if (view.phase === "sell" && !m.locked) send({ type: "setSale", sale: s }); };
+  const change = (f: (s: SaleNode[]) => SaleNode[]) => setSale((s) => { const n = f(s); push(n); return n; });
   return {
-    sale, hide, secret, setAside,
-    setSecret: (uid, v) => setSecretAll((sec) => {
-      const next = { ...sec };
-      if (v === undefined || (Array.isArray(v) && !v.length)) delete next[uid]; else next[uid] = v;
-      push(sale, next);
-      return next;
-    }),
-    problems: inLang(lang, () => [...saleProblems(sale, catalog), ...secretProblems(sale, secret, hand, catalog, last5)]),
+    sale, hide,
+    problems: inLang(lang, () => saleProblems(sale, catalog)),
     selected: new Set(walkSale(sale).map((w) => w.node.uid)),
     add: (c) => change((s) => (walkSale(s).some((w) => w.node.uid === c.uid) ? s : [...s, { uid: c.uid, card: c.card }])),
     remove: (uid) => change((s) => mapSale(s, (x) => (x.uid === uid ? null : x))),
@@ -260,6 +239,10 @@ export function statusOf(view: PlayerView, p: PublicPlayer, t: T): { text: strin
     case "draw": return p.pending ? { text: t("Answering a card", "Répond à une carte"), ready: false } : p.placed ? { text: t("Ready", "Prêt"), ready: true } : { text: p.drawnCount ? t(`Placing ${p.drawnCount} new card${p.drawnCount > 1 ? "s" : ""}`, `Place ${p.drawnCount} nouvelle${p.drawnCount > 1 ? "s" : ""} carte${p.drawnCount > 1 ? "s" : ""}`) : t("Choosing", "Choisit"), ready: false };
     case "trade": return p.pending ? { text: t("Answering a card", "Répond à une carte"), ready: false } : p.doneTrading ? { text: t("Done trading", "A fini d'échanger"), ready: true } : { text: t("Trading", "Échange"), ready: false };
     case "sell": return p.locked ? { text: t("Sale confirmed", "Vente confirmée"), ready: true } : { text: t("Choosing a sale", "Prépare sa vente"), ready: false };
+    case "actions": {
+      const open = (view.results?.players.find((x) => x.id === p.seat)?.actions ?? []).filter((x) => !x.done && x.priority === view.actionLevel).length;
+      return open ? { text: t(`Acting (Priority +${view.actionLevel})`, `Agit (Priorité +${view.actionLevel})`), ready: false } : { text: t("Done", "A fini"), ready: true };
+    }
     case "results": return p.confirmed ? { text: t("Ready for next turn", "Prêt pour le tour suivant"), ready: true } : { text: t("Checking the results", "Consulte les résultats"), ready: false };
     case "finished": return { text: view.winners.includes(p.seat) ? t("Winner", "Gagnant") : t("Final", "Terminé"), ready: view.winners.includes(p.seat) };
     default: return { text: "", ready: false };
@@ -304,7 +287,11 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
   };
   const m = view.mine;
   const N = Math.max(1, others.length);
-  const showSales = view.phase === "results" && !!view.sales;
+  const showSales = (view.phase === "results" || view.phase === "actions") && !!view.sales;
+  // during Step 2 the sales are flipped, but their values aren't known until every priority action is done
+  const valued = view.phase === "results";
+  // in Step 2, an artefact an Eye of Ra (Priority +3) took, once every Eye is answered
+  const eyeTook = (s: { destroyed: boolean }) => !valued && s.destroyed && (view.actionLevel ?? 3) < 3;
 
   // cabinet geometry: same card size in every cabinet, three shelves of five at full size
   const gap = 14;
@@ -340,8 +327,8 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
   // my display in the vitrine, my reserve as a hand
   const mySold = showSales ? soldBy(view, view.me, lang) : [];
   const soldUids = new Set(mySold.map((s) => s.uid));
-  const vitrine: { c: CardInst; value?: number; dim?: boolean; lines?: string[]; sold?: boolean }[] = showSales
-    ? [...mySold.map((s) => ({ c: { uid: s.uid, card: s.card }, value: s.value, lines: s.lines, sold: true })), ...m.display.filter((c) => !soldUids.has(c.uid)).map((c) => ({ c, dim: true }))]
+  const vitrine: { c: CardInst; value?: number; dim?: boolean; lines?: string[]; sold?: boolean; gone?: boolean }[] = showSales
+    ? [...mySold.map((s) => ({ c: { uid: s.uid, card: s.card }, value: valued ? s.value : undefined, lines: valued ? s.lines : undefined, sold: true, gone: eyeTook(s) })), ...m.display.filter((c) => !soldUids.has(c.uid)).map((c) => ({ c, dim: true }))]
     : m.display.map((c) => ({ c }));
   const VCW = 74; // cards in your vitrine are always this size; the row scrolls when full
   const hand = m.reserve.filter((c) => !soldUids.has(c.uid));
@@ -350,9 +337,8 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
 
   const canSell = view.phase === "sell" && !m.locked;
   const onMine = (c: CardInst) => {
-    if (canSell && !sale.setAside.has(c.uid)) { play("tick"); return sale.selected.has(c.uid) ? sale.remove(c.uid) : sale.add(c); }
+    if (canSell) { play("tick"); return sale.selected.has(c.uid) ? sale.remove(c.uid) : sale.add(c); }
   };
-  const asideBadge = { text: t("set aside", "mis de côté"), tone: "info" as const };
 
   const ready = watching ? null : readyAction(view, sale, t);
 
@@ -364,8 +350,8 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
         const st = statusOf(view, p, t);
         const sold = showSales ? soldBy(view, p.seat, lang) : [];
         const sUids = new Set(sold.map((s) => s.uid));
-        const items: { c: CardInst; value?: number; dim?: boolean; lines?: string[] }[] = showSales
-          ? [...sold.map((s) => ({ c: { uid: s.uid, card: s.card }, value: s.value, lines: s.lines })), ...p.display.filter((c) => !sUids.has(c.uid)).map((c) => ({ c, dim: true }))]
+        const items: { c: CardInst; value?: number; dim?: boolean; lines?: string[]; gone?: boolean }[] = showSales
+          ? [...sold.map((s) => ({ c: { uid: s.uid, card: s.card }, value: valued ? s.value : undefined, lines: valued ? s.lines : undefined, gone: eyeTook(s) })), ...p.display.filter((c) => !sUids.has(c.uid)).map((c) => ({ c, dim: true }))]
           : p.display.map((c) => ({ c }));
         const rows = shelve(items, best.cols, nRows);
         const focus = overlay?.kind === "inspect" && overlay.seat === p.seat || arc && (arc.a === p.seat || arc.b === p.seat);
@@ -391,7 +377,7 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
                 <div key={ri} className="shelf" style={{ height: Math.floor(230 / nRows), gap: 6 }}>
                   {row.map((it) => (
                     <Card key={it.c.uid} id={it.c.card} uid={it.c.uid} lang={lang} w={best.cw} dim={it.dim} lines={it.lines}
-                      value={it.value} badge={newUids.has(it.c.uid) ? { text: t("New", "Nouveau"), tone: "new" } : undefined} />
+                      value={it.value} badge={it.gone ? { text: t("destroyed", "détruit"), tone: "info" } : newUids.has(it.c.uid) ? { text: t("New", "Nouveau"), tone: "new" } : undefined} />
                   ))}
                 </div>
               ))}
@@ -420,10 +406,17 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
       <div className="plaque">
         <span className="plaque-title">{view.phase === "finished" ? t("Game over", "Partie terminée") : t(`Turn ${view.turn} of ${view.lastTurn}`, `Tour ${view.turn} sur ${view.lastTurn}`)}</span>
         <div className="steps">
-          {(["draw", "trade", "sell", "results"] as const).map((ph) => (
-            <span key={ph} className={view.phase === ph ? "on" : ""}>{{ draw: t("Draw", "Pioche"), trade: t("Trade", "Échange"), sell: t("Sell", "Vente"), results: t("Reveal", "Révélation") }[ph]}</span>
+          {(["draw", "trade", "sell"] as const).map((ph) => (
+            <span key={ph} className={view.phase === ph || (ph === "sell" && (view.phase === "actions" || view.phase === "results")) ? "on" : ""}>{{ draw: t("Draw", "Pioche"), trade: t("Trade", "Échange"), sell: t("Sell", "Vente") }[ph]}</span>
           ))}
         </div>
+        {(view.phase === "sell" || view.phase === "actions" || view.phase === "results") && (
+          <div className="steps sub" title={t("The Sell phase's 4 steps", "Les 4 étapes de la phase de vente")}>
+            {([["sell", t("1 Choose", "1 Choisir")], ["actions", view.actionLevel ? t(`2 Actions · Priority +${view.actionLevel}`, `2 Actions · Priorité +${view.actionLevel}`) : t("2 Actions", "2 Actions")], ["results", t("3 The sale", "3 La vente")], ["after", t("4 After the sale", "4 Après la vente")]] as const).map(([ph, label]) => (
+              <span key={ph} className={view.phase === ph ? "on" : ""}>{label}</span>
+            ))}
+          </div>
+        )}
         <span className="plaque-note">
           {view.firstTrade
             ? t(`First trade: ${nameOf(view, view.firstTrade.a)} & ${nameOf(view, view.firstTrade.b)}, +${view.firstTrade.amount} each${view.firstTrade.stolenBy ? ` (stolen by ${nameOf(view, view.firstTrade.stolenBy)})` : ""}`,
@@ -440,13 +433,14 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
 
       {!watching && <>
       <div className="vitrine">
-        <span className="vitrine-label">{showSales ? t(`Your sale · +${fmt(view.results?.players.find((p) => p.id === view.me)?.total ?? 0)}`, `Votre vente · +${fmt(view.results?.players.find((p) => p.id === view.me)?.total ?? 0)}`)
+        <span className="vitrine-label">{showSales && !valued ? t("Your sale · its value is worked out once Step 2 is done", "Votre vente · sa valeur est calculée une fois l'étape 2 terminée")
+            : showSales ? t(`Your sale · +${fmt(view.results?.players.find((p) => p.id === view.me)?.total ?? 0)}`, `Votre vente · +${fmt(view.results?.players.find((p) => p.id === view.me)?.total ?? 0)}`)
             : t(`Your display · ${m.display.length} card${m.display.length === 1 ? "" : "s"} · everyone sees it`, `Votre vitrine · ${m.display.length} carte${m.display.length > 1 ? "s" : ""} · visible par tous`)}</span>
         <div className="vitrine-row">
           {vitrine.length > 0 && <Carousel gap={8} label={t("cards on your display", "cartes de votre vitrine")}>{vitrine.map((it) => (
             <Card key={it.c.uid} id={it.c.card} uid={it.c.uid} lang={lang} w={VCW} dim={it.dim} value={it.value} lines={it.lines}
               selected={sale.selected.has(it.c.uid) && view.phase === "sell"}
-              badge={view.phase === "sell" && sale.selected.has(it.c.uid) ? { text: "✓", tone: "sel" } : view.phase === "sell" && sale.setAside.has(it.c.uid) ? asideBadge : newUids.has(it.c.uid) ? { text: t("New", "Nouveau"), tone: "new" } : undefined}
+              badge={view.phase === "sell" && sale.selected.has(it.c.uid) ? { text: "✓", tone: "sel" } : it.gone ? { text: t("destroyed", "détruit"), tone: "info" } : newUids.has(it.c.uid) ? { text: t("New", "Nouveau"), tone: "new" } : undefined}
               onClick={canSell ? () => onMine(it.c) : undefined}>
               {view.phase === "trade" && <AbilityButton c={it.c} view={view} send={send} />}
             </Card>
@@ -462,7 +456,7 @@ function Board({ view, send, lang, overlay, setOverlay, openDrawer, unread, copy
         return (
           <div key={c.uid} className="hand-card" style={{ left: Math.round(cx + off * 104 - 58), top: Math.round(762 + off * off * 7 - (sel ? 24 : 0)), transform: `rotate(${off * 6}deg)`, zIndex: 4 + i }}>
             <Card id={c.card} uid={c.uid} lang={lang} w={116} selected={sel}
-              badge={sel ? { text: t("✓ selling", "✓ vendu"), tone: "sel" } : view.phase === "sell" && sale.setAside.has(c.uid) ? asideBadge : undefined}
+              badge={sel ? { text: t("✓ selling", "✓ vendu"), tone: "sel" } : undefined}
               onClick={canSell ? () => onMine(c) : undefined}>
               {view.phase === "trade" && (
                 <span className="hand-actions">
@@ -519,7 +513,8 @@ export const nameOfCard = (idOrName: string, lang: Lang) => {
 };
 
 const ABILITY: Record<string, { label: [string, string]; where: "any" | "reserve" }> = {
-  sealed_treasure_chest: { label: ["Open (destroy, draw 1)", "Ouvrir (détruire, piocher 1)"], where: "any" },
+  captain_kidds_lost_treasure: { label: ["Destroy, draw 2", "Détruire, piocher 2"], where: "any" },
+  explorers_golden_compass: { label: ["Search the deck", "Fouiller la pioche"], where: "any" },
   omen_stone: { label: ["Use (destroy, draw 3)", "Utiliser (détruire, piocher 3)"], where: "any" },
   shadow_double: { label: ["Use (reshuffle, draw 9)", "Utiliser (remélanger, piocher 9)"], where: "any" },
   spymasters_mirror: { label: ["Reveal: everyone reveals 1", "Révéler : chacun en révèle 1"], where: "reserve" },
@@ -532,6 +527,16 @@ function AbilityButton({ c, view, send, inline }: { c: CardInst; view: PlayerVie
   const inReserve = view.mine.reserve.some((x) => x.uid === c.uid);
   if (!a || (a.where === "reserve" && !inReserve)) return null;
   const ft = view.firstTrade;
+  if (c.card === "explorers_golden_compass") {
+    // after a trade: pick one of the artefacts you just received; its Set is what you search the deck for
+    const got = [...new Set(view.mine.lastReceived ?? [])];
+    if (!got.length) return null;
+    return (
+      <span className={inline ? "" : "on-card"}>
+        {got.map((id) => <button key={id} className="mini" onClick={(e) => { e.stopPropagation(); send({ type: "ability", uid: c.uid, target: id }); }}>{t(`Search: ${nameOfCard(id, "en")}'s Set`, `Fouiller : collection de ${nameOfCard(id, "fr")}`)}</button>)}
+      </span>
+    );
+  }
   if (c.card === "shadow_purse") {
     if (!ft || ft.stolenBy || ft.a === view.me || ft.b === view.me) return null;
     return (
@@ -583,8 +588,6 @@ function readyAction(view: PlayerView, sale: SaleDraft, t: T): { label: string; 
         : { label: t("Confirm sale", "Confirmer la vente"), sub: sale.problems[0] ?? (k ? t(`${k} card${k > 1 ? "s" : ""} · nobody sees them yet`, `${k} carte${k > 1 ? "s" : ""} · personne ne les voit encore`) : t("Selling nothing is allowed", "Vous pouvez ne rien vendre")), on: false, disabled: sale.problems.length ? sale.problems[0] : undefined, act: { type: "lock", locked: true } };
     }
     case "results":
-      if (!m.confirmed && view.results?.players.find((x) => x.id === view.me)?.prompts.some((x) => x.uid.startsWith("eye:")))
-        return { label: view.turn >= view.lastTurn ? t("Finish the game", "Terminer la partie") : t("Next turn", "Tour suivant"), sub: "", on: false, disabled: t("First choose what the Eye of Ra destroys", "Choisissez d'abord ce que l'Œil de Râ détruit"), act: { type: "confirm", confirmed: true } };
       return m.confirmed
         ? { label: t("Next turn ✓", "Tour suivant ✓"), sub: waitingFor((p) => p.confirmed), on: true, act: { type: "confirm", confirmed: false } }
         : { label: view.turn >= view.lastTurn ? t("Finish the game", "Terminer la partie") : t("Next turn", "Tour suivant"), sub: t("Gold is paid when everyone has clicked", "L'or est versé quand tout le monde a cliqué"), on: false, act: { type: "confirm", confirmed: true } };

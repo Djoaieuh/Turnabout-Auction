@@ -1,6 +1,6 @@
 {
-  "version": "0.3",
-  "importedAt": "2026-12-06T15:47:06.328Z",
+  "version": "0.4",
+  "importedAt": "2026-12-11T18:46:13.868Z",
   "deck": [
     {
       "era": "Ancient Greece",
@@ -19,7 +19,7 @@
         "Hunger of the Gods",
         "The Final Eclipse"
       ],
-      "cards": 15,
+      "cards": 14,
       "copies": 48
     },
     {
@@ -47,9 +47,9 @@
       "sets": [
         "Black Market",
         "Captain Kidd's Treasure",
-        "Royal Trading Company"
+        "Seven Seas"
       ],
-      "cards": 12,
+      "cards": 11,
       "copies": 48
     }
   ],
@@ -89,7 +89,7 @@
       "order": 20,
       "era": "Egyptian",
       "set": "Cleopatra",
-      "baseValue": 60,
+      "baseValue": 40,
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
@@ -168,15 +168,20 @@
       "set": "Cleopatra",
       "baseValue": 20,
       "copies": 4,
-      "keywordRaw": "",
-      "keywords": [],
+      "keywordRaw": "Priority +1",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": 1
+        }
+      ],
       "text": "Give the artefact of your choice 10 sell value. An artefact from the Egyptian Era is given 10 sell value again.",
       "fr": {
         "name": "Perles de Cléopâtre",
-        "keyword": "",
+        "keyword": "Priorité +1",
         "text": "Donnez 10 de valeur de vente à l'artéfact de votre choix. Un artéfact de l'époque Égyptienne reçoit à nouveau 10 de valeur de vente."
       },
-      "textHash": "ccfc85721be9",
+      "textHash": "7bd81a0c7a5a",
       "status": "automated",
       "art": {
         "en": "en/cleopatras_pearls.png",
@@ -382,17 +387,17 @@
       "order": 140,
       "era": "Egyptian",
       "set": "God of the Sun",
-      "baseValue": 20,
+      "baseValue": 60,
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
-      "text": "Double the final sell value of the artefact with the lowest base value in each player's sale. If that artefact is from the Egyptian Era, triple its final sell value instead. (*if there is a tie, its owner chooses!*)",
+      "text": "Double the final sell value of the other artefact with the lowest base value in each player's sale. If that artefact is from the Egyptian Era, triple its final sell value instead. (*if there is a tie, its owner chooses!*)",
       "fr": {
         "name": "Lentille de Râ",
         "keyword": "",
-        "text": "Dans la vente de chaque joueur, la valeur de vente finale de l'artéfact ayant la plus basse valeur de base est doublée. Si cet artéfact est de l'époque Égyptienne, elle est triplée à la place. (*en cas d'égalité, c'est son propriétaire qui choisit !*)"
+        "text": "Dans la vente de chaque joueur, la valeur de vente finale de l'autre artéfact ayant la plus basse valeur de base est doublée. Si cet artéfact est de l'époque Égyptienne, elle est triplée à la place. (*en cas d'égalité, c'est son propriétaire qui choisit !*)"
       },
-      "textHash": "4fc17c5fbef0",
+      "textHash": "dd5d62bd373d",
       "status": "automated",
       "art": {
         "en": "en/lens_of_ra.png",
@@ -408,15 +413,20 @@
       "set": "God of the Sun",
       "baseValue": 40,
       "copies": 4,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "On unveiling, before any other effect: every player must destroy one of the artefacts they are selling. It no longer counts as sold. They gain gold equal to double its base value.",
+      "keywordRaw": "Priority +3",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": 3
+        }
+      ],
+      "text": "Every player must destroy one of the artefacts they are selling. It no longer counts as sold. They gain gold equal to double its base value.",
       "fr": {
         "name": "Œil de Râ",
-        "keyword": "",
-        "text": "Au dévoilement, avant tout autre effet : chaque joueur doit détruire l'un des artéfacts qu'il vend. Celui-ci ne compte plus comme vendu. Le joueur gagne autant d'or que le double de sa valeur de base."
+        "keyword": "Priorité +3",
+        "text": "Chaque joueur doit détruire l'un des artéfacts qu'il vend. Celui-ci ne compte plus comme vendu. Le joueur gagne autant d'or que le double de sa valeur de base."
       },
-      "textHash": "30dfb6fca82d",
+      "textHash": "579cabf2d707",
       "status": "automated",
       "art": {
         "en": "en/eye_of_ra.png",
@@ -425,8 +435,8 @@
       "source": "Egyptian/God of the Sun/Eye of Ra.md"
     },
     {
-      "id": "captain_kidds_map_piece",
-      "name": "Captain Kidd's Map Piece",
+      "id": "captain_kidds_lost_treasure",
+      "name": "Captain Kidd's Lost Treasure",
       "order": 150,
       "era": "Pirate",
       "set": "Captain Kidd's Treasure",
@@ -434,43 +444,19 @@
       "copies": 12,
       "keywordRaw": "",
       "keywords": [],
-      "text": "This artefact gains 40 sell value for every other Captain Kidd's Map Piece you've sold this game, including in this sale.",
+      "text": "During the trading phase, you can destroy this artefact to draw 2 artefacts. This artefact gains 40 sell value for every other Captain Kidd's Lost Treasure destroyed this way since the start of the game (*even by other players!*).",
       "fr": {
-        "name": "Morceau de la Carte du Capitaine Kidd",
+        "name": "Trésor Perdu du Capitaine Kidd",
         "keyword": "",
-        "text": "Cet artéfact gagne 40 de valeur de vente pour chaque autre Morceau de la Carte du Capitaine Kidd que vous avez vendu durant cette partie, y compris dans cette vente."
+        "text": "Pendant la phase d'échange, vous pouvez détruire cet artéfact pour piocher 2 artéfacts. Cet artéfact gagne 40 de valeur de vente pour chaque autre Trésor Perdu du Capitaine Kidd détruit de cette façon depuis le début de la partie (*même par d'autres joueurs !*)."
       },
-      "textHash": "cdae3f14adef",
+      "textHash": "4f78fbebcf44",
       "status": "automated",
       "art": {
-        "en": "en/captain_kidds_map_piece.png",
-        "fr": "fr/captain_kidds_map_piece.png"
+        "en": "en/captain_kidds_lost_treasure.png",
+        "fr": "fr/captain_kidds_lost_treasure.png"
       },
-      "source": "Pirate/Captain Kidd's Treasure/Captain Kidd's Map Piece.md"
-    },
-    {
-      "id": "sealed_treasure_chest",
-      "name": "Sealed Treasure Chest",
-      "order": 160,
-      "era": "Pirate",
-      "set": "Captain Kidd's Treasure",
-      "baseValue": 80,
-      "copies": 4,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "During the trading phase, you can destroy this artefact to draw another one.",
-      "fr": {
-        "name": "Coffre au Trésor Scellé",
-        "keyword": "",
-        "text": "Pendant la phase d'échange, vous pouvez détruire cet artéfact pour en piocher un autre."
-      },
-      "textHash": "b6ec63d65407",
-      "status": "automated",
-      "art": {
-        "en": "en/sealed_treasure_chest.png",
-        "fr": "fr/sealed_treasure_chest.png"
-      },
-      "source": "Pirate/Captain Kidd's Treasure/Sealed Treasure Chest.md"
+      "source": "Pirate/Captain Kidd's Treasure/Captain Kidd's Lost Treasure.md"
     },
     {
       "id": "forged_royal_seal",
@@ -482,13 +468,13 @@
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
-      "text": "Your other artefacts with a base value of 40 or less gain 40 sell value.",
+      "text": "Your other artefacts with a base value of 40 or less gain 30 sell value.",
       "fr": {
         "name": "Sceau Royal Contrefait",
         "keyword": "",
-        "text": "Vos autres artéfacts dont la valeur de base est de 40 ou moins gagnent 40 de valeur de vente."
+        "text": "Vos autres artéfacts dont la valeur de base est de 40 ou moins gagnent 30 de valeur de vente."
       },
-      "textHash": "7f9b1a85e527",
+      "textHash": "a978bfc271ec",
       "status": "automated",
       "art": {
         "en": "en/forged_royal_seal.png",
@@ -527,7 +513,7 @@
       "era": "Pirate",
       "set": "Black Market",
       "baseValue": 30,
-      "copies": 3,
+      "copies": 4,
       "keywordRaw": "",
       "keywords": [],
       "text": "If you are selling 7 artefacts or more, give all your artefacts 20 sell value.",
@@ -580,7 +566,7 @@
       "era": "Pirate",
       "set": "Black Market",
       "baseValue": 40,
-      "copies": 3,
+      "copies": 4,
       "keywordRaw": "",
       "keywords": [],
       "text": "This artefact counts as 4 separate artefacts. Each one has a quarter of this artefact's base value.",
@@ -598,129 +584,129 @@
       "source": "Pirate/Black Market/Royal Doubloons.md"
     },
     {
-      "id": "company_ledger",
-      "name": "Company Ledger",
+      "id": "captains_ledger",
+      "name": "Captain's Ledger",
       "order": 220,
       "era": "Pirate",
-      "set": "Royal Trading Company",
+      "set": "Seven Seas",
       "baseValue": 50,
-      "copies": 4,
+      "copies": 3,
       "keywordRaw": "",
       "keywords": [],
       "text": "This artefact gains 50 sell value for each player you've traded with this turn.",
       "fr": {
-        "name": "Livre de Comptes de la Compagnie",
+        "name": "Livre de Comptes du Capitaine",
         "keyword": "",
         "text": "Cet artéfact gagne 50 de valeur de vente pour chaque joueur avec qui vous avez échangé ce tour-ci."
       },
       "textHash": "f7e47811ab2b",
       "status": "automated",
       "art": {
-        "en": "en/company_ledger.png",
-        "fr": "fr/company_ledger.png"
+        "en": "en/captains_ledger.png",
+        "fr": "fr/captains_ledger.png"
       },
-      "source": "Pirate/Royal Trading Company/Company Ledger.md"
+      "source": "Pirate/Seven Seas/Captain's Ledger.md"
     },
     {
-      "id": "royal_seal",
-      "name": "Royal Seal",
+      "id": "golden_ships_wheel",
+      "name": "Golden Ship's Wheel",
       "order": 230,
       "era": "Pirate",
-      "set": "Royal Trading Company",
-      "baseValue": 50,
-      "copies": 2,
+      "set": "Seven Seas",
+      "baseValue": 30,
+      "copies": 4,
       "keywordRaw": "",
       "keywords": [],
-      "text": "Repeat for each artefact: If this is the only artefact from its Set, double its final sell value.",
+      "text": "This artefact gains 20 sell value for each other artefact you are selling, or 40 for each one that isn't from the Pirate Era.",
       "fr": {
-        "name": "Sceau Royal",
+        "name": "Gouvernail Doré",
         "keyword": "",
-        "text": "Pour chaque artéfact que vous vendez : s'il est le seul de sa collection, sa valeur de vente finale est doublée."
+        "text": "Cet artéfact gagne 20 de valeur de vente pour chaque autre artéfact que vous vendez, ou 40 pour chacun de ceux ne provenant pas de l'époque Pirate."
       },
-      "textHash": "797cd220d929",
+      "textHash": "2525b13ac408",
       "status": "automated",
       "art": {
-        "en": "en/royal_seal.png",
-        "fr": "fr/royal_seal.png"
+        "en": "en/golden_ships_wheel.png",
+        "fr": "fr/golden_ships_wheel.png"
       },
-      "source": "Pirate/Royal Trading Company/Royal Seal.md"
+      "source": "Pirate/Seven Seas/Golden Ship's Wheel.md"
     },
     {
-      "id": "golden_chest",
-      "name": "Golden Chest",
+      "id": "captains_trophy_chest",
+      "name": "Captain's Trophy Chest",
       "order": 240,
       "era": "Pirate",
-      "set": "Royal Trading Company",
+      "set": "Seven Seas",
       "baseValue": 30,
-      "copies": 5,
-      "keywordRaw": "Container: 1",
+      "copies": 4,
+      "keywordRaw": "Container: 3",
       "keywords": [
         {
           "kind": "Container",
-          "size": 1
+          "size": 3
         }
       ],
-      "text": "Stored artefacts gain 40 sell value.",
+      "text": "You can only sell this artefact if it contains artefacts from 3 different Eras (*other than Pirate*).",
       "fr": {
-        "name": "Coffre Doré",
-        "keyword": "Réceptacle : 1",
-        "text": "Les artéfacts stockés gagnent 40 de valeur de vente."
+        "name": "Coffre à Trophées du Capitaine",
+        "keyword": "Réceptacle : 3",
+        "text": "Vous ne pouvez vendre cet artéfact que s'il contient des artéfacts de 3 époques différentes (*autres que Pirate*)."
       },
-      "textHash": "9dba5ad63546",
+      "textHash": "0d13a3b6d0a7",
       "status": "automated",
       "art": {
-        "en": "en/golden_chest.png",
-        "fr": "fr/golden_chest.png"
+        "en": "en/captains_trophy_chest.png",
+        "fr": "fr/captains_trophy_chest.png"
       },
-      "source": "Pirate/Royal Trading Company/Golden Chest.md"
+      "source": "Pirate/Seven Seas/Captain's Trophy Chest.md"
     },
     {
-      "id": "exotic_vase",
-      "name": "Exotic Vase",
+      "id": "seven_seas_globe",
+      "name": "Seven Seas Globe",
       "order": 250,
       "era": "Pirate",
-      "set": "Royal Trading Company",
-      "baseValue": 50,
+      "set": "Seven Seas",
+      "baseValue": 40,
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
-      "text": "This artefact gains 70 sell value if it was obtained via trade with another player.",
+      "text": "For each Era other than Pirate in your sale, this artefact gains 50 sell value and your artefacts from that Era gain 20 sell value.",
       "fr": {
-        "name": "Vase Exotique",
+        "name": "Globe des Sept Mers",
         "keyword": "",
-        "text": "Cet artéfact gagne 70 de valeur de vente s'il a été obtenu par échange avec un autre joueur."
+        "text": "Pour chaque époque autre que Pirate dans votre vente, cet artéfact gagne 50 de valeur de vente et vos artéfacts de cette époque gagnent 20 de valeur de vente."
       },
-      "textHash": "3600a6049993",
+      "textHash": "b1f3c4ec2089",
       "status": "automated",
       "art": {
-        "en": "en/exotic_vase.png",
-        "fr": "fr/exotic_vase.png"
+        "en": "en/seven_seas_globe.png",
+        "fr": "fr/seven_seas_globe.png"
       },
-      "source": "Pirate/Royal Trading Company/Exotic Vase.md"
+      "source": "Pirate/Seven Seas/Seven Seas Globe.md"
     },
     {
-      "id": "merchants_globe",
-      "name": "Merchant's Globe",
+      "id": "explorers_golden_compass",
+      "name": "Explorer's Golden Compass",
       "order": 260,
       "era": "Pirate",
-      "set": "Royal Trading Company",
-      "baseValue": 50,
-      "copies": 2,
+      "set": "Seven Seas",
+      "baseValue": 40,
+      "copies": 4,
       "keywordRaw": "",
       "keywords": [],
-      "text": "If you are selling artefacts from 3 different Sets or more, choose an artefact from each Set to double its final sell value.",
+      "text": "After a trade, you can destroy this artefact. If you do, choose an artefact you received in that trade, then search the deck for an artefact from the same Set and draw it (*shuffle the deck afterwards*).",
       "fr": {
-        "name": "Globe du Marchand",
+        "name": "Boussole Dorée de l'Explorateur",
         "keyword": "",
-        "text": "Si vous vendez des artéfacts de 3 collections différentes ou plus, choisissez un artéfact de chaque collection. La valeur de vente finale de chacun d'eux est doublée."
+        "text": "Après un échange, vous pouvez détruire cet artéfact. Si vous le faites, choisissez un artéfact que vous avez reçu lors de cet échange, puis cherchez dans la pioche un artéfact de la même collection et piochez-le (*mélangez ensuite la pioche*)."
       },
-      "textHash": "4976f4e879da",
+      "textHash": "369d6d462e31",
       "status": "automated",
       "art": {
-        "en": "en/merchants_globe.png",
-        "fr": "fr/merchants_globe.png"
+        "en": "en/explorers_golden_compass.png",
+        "fr": "fr/explorers_golden_compass.png"
       },
-      "source": "Pirate/Royal Trading Company/Merchant's Globe.md"
+      "source": "Pirate/Seven Seas/Explorer's Golden Compass.md"
     },
     {
       "id": "marble_bust",
@@ -1068,13 +1054,13 @@
       "copies": 5,
       "keywordRaw": "",
       "keywords": [],
-      "text": "Give all the artefacts you've revealed this turn 30 sell value. The ones from the Ninja Set gain 30 more.",
+      "text": "Give all your artefacts that were revealed this turn 30 sell value. The ones from the Ninja Set gain 30 more.",
       "fr": {
         "name": "Parchemin Secret",
         "keyword": "",
-        "text": "Donnez 30 de valeur de vente à tous les artéfacts que vous avez révélés ce tour-ci. Ceux de la collection Ninja en reçoivent 30 de plus."
+        "text": "Donnez 30 de valeur de vente à tous vos artéfacts qui ont été révélés ce tour-ci. Ceux de la collection Ninja en reçoivent 30 de plus."
       },
-      "textHash": "45b5f25b7ce9",
+      "textHash": "412d45fe32ed",
       "status": "automated",
       "art": {
         "en": "en/secret_scroll.png",
@@ -1092,13 +1078,13 @@
       "copies": 4,
       "keywordRaw": "",
       "keywords": [],
-      "text": "If you've revealed this artefact this turn, double its final sell value.",
+      "text": "If this artefact was revealed this turn, double its final sell value.",
       "fr": {
         "name": "Masque de Shinobi",
         "keyword": "",
-        "text": "Si vous avez révélé cet artéfact ce tour-ci, sa valeur de vente finale est doublée."
+        "text": "Si cet artéfact a été révélé ce tour-ci, sa valeur de vente finale est doublée."
       },
-      "textHash": "61cffd9d0c46",
+      "textHash": "332a9b1122ba",
       "status": "automated",
       "art": {
         "en": "en/shinobi_mask.png",
@@ -1186,15 +1172,20 @@
       "set": "Samurai",
       "baseValue": 80,
       "copies": 3,
-      "keywordRaw": "",
-      "keywords": [],
+      "keywordRaw": "Priority −2",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": -2
+        }
+      ],
       "text": "Triple this artefact's final sell value. After the sale: the player with the least gold gains gold equal to that amount. (*even if it's you!*)",
       "fr": {
         "name": "Lance de la Miséricorde",
-        "keyword": "",
+        "keyword": "Priorité −2",
         "text": "Triplez la valeur de vente finale de cet artéfact. Après la vente : le joueur qui a le moins d'or gagne autant d'or que ce montant. (*même si c'est vous !*)"
       },
-      "textHash": "f054352b561e",
+      "textHash": "3ff61e4cc2c4",
       "status": "automated",
       "art": {
         "en": "en/spear_of_mercy.png",
@@ -1203,8 +1194,8 @@
       "source": "Feudal Japan/Samurai/Spear of Mercy.md"
     },
     {
-      "id": "rearguard_banner",
-      "name": "Rearguard Banner",
+      "id": "warlords_golden_helmet",
+      "name": "Warlord's Golden Helmet",
       "order": 470,
       "era": "Feudal Japan",
       "set": "Samurai",
@@ -1212,23 +1203,23 @@
       "copies": 4,
       "keywordRaw": "",
       "keywords": [],
-      "text": "If you are selling artefacts from more than one Set, every artefact that isn't from the Set you're selling the most of gains 20 sell value. (*if there is a tie, you get to choose!*)",
+      "text": "If more than half of the artefacts you are selling are from the Feudal Japan Era, give all your artefacts 20 sell value. The ones that aren't from the Feudal Japan Era gain 20 more.",
       "fr": {
-        "name": "Bannière d'Arrière-Garde",
+        "name": "Casque Doré du Seigneur de Guerre",
         "keyword": "",
-        "text": "Si vous vendez des artéfacts de plus d'une collection, chaque artéfact qui n'est pas de la collection dont vous vendez le plus gagne 20 de valeur de vente. (*en cas d'égalité, c'est vous qui choisissez !*)"
+        "text": "Si plus de la moitié des artéfacts que vous vendez sont de l'époque du Japon Féodal, donnez 20 de valeur de vente à tous vos artéfacts. Ceux qui ne sont pas de l'époque du Japon Féodal en gagnent 20 de plus."
       },
-      "textHash": "6319687ed461",
+      "textHash": "6f142bb58357",
       "status": "automated",
       "art": {
-        "en": "en/rearguard_banner.png",
-        "fr": "fr/rearguard_banner.png"
+        "en": "en/warlords_golden_helmet.png",
+        "fr": "fr/warlords_golden_helmet.png"
       },
-      "source": "Feudal Japan/Samurai/Rearguard Banner.md"
+      "source": "Feudal Japan/Samurai/Warlord's Golden Helmet.md"
     },
     {
-      "id": "emperors_katana_stand",
-      "name": "Emperor's Katana Stand",
+      "id": "imperial_war_wagon",
+      "name": "Imperial War Wagon",
       "order": 480,
       "era": "Feudal Japan",
       "set": "Samurai",
@@ -1241,67 +1232,72 @@
           "size": 2
         }
       ],
-      "text": "If all artefacts stored inside this one are from the same Era, your artefacts from that Era gain 20 sell value.",
+      "text": "Artefacts stored inside this one also count as being from the Feudal Japan Era (*on top of their own Era*).",
       "fr": {
-        "name": "Support à Katana de l'Empereur",
+        "name": "Chariot de Guerre Impérial",
         "keyword": "Réceptacle : 2",
-        "text": "Si tous les artéfacts stockés dans celui-ci sont de la même époque, vos artéfacts de cette époque gagnent 20 de valeur de vente."
+        "text": "Les artéfacts stockés dans celui-ci comptent aussi comme étant de l'époque du Japon Féodal (*en plus de leur propre époque*)."
       },
-      "textHash": "bade22320ed1",
+      "textHash": "60192d0a8a99",
       "status": "automated",
       "art": {
-        "en": "en/emperors_katana_stand.png",
-        "fr": "fr/emperors_katana_stand.png"
+        "en": "en/imperial_war_wagon.png",
+        "fr": "fr/imperial_war_wagon.png"
       },
-      "source": "Feudal Japan/Samurai/Emperor's Katana Stand.md"
+      "source": "Feudal Japan/Samurai/Imperial War Wagon.md"
     },
     {
-      "id": "commanders_war_fan",
-      "name": "Commander's War Fan",
+      "id": "samurai_clan_banner",
+      "name": "Samurai Clan Banner",
       "order": 490,
       "era": "Feudal Japan",
       "set": "Samurai",
-      "baseValue": 30,
+      "baseValue": 50,
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
-      "text": "This artefact gains 30 sell value for each other artefact you are selling. If you are selling 7 or more artefacts, your other artefacts gain 10 sell value each instead.",
+      "text": "This artefact gains 30 sell value for each other artefact from the Feudal Japan Era you are selling.",
       "fr": {
-        "name": "Éventail de Commandement",
+        "name": "Bannière du Clan Samouraï",
         "keyword": "",
-        "text": "Cet artéfact gagne 30 de valeur de vente pour chaque autre artéfact que vous vendez. Si vous vendez 7 artéfacts ou plus, vos autres artéfacts gagnent plutôt chacun 10 de valeur de vente."
+        "text": "Cet artéfact gagne 30 de valeur de vente pour chaque autre artéfact de l'époque du Japon Féodal que vous vendez."
       },
-      "textHash": "715b0e761b7a",
+      "textHash": "9687aa1005c8",
       "status": "automated",
       "art": {
-        "en": "en/commanders_war_fan.png",
-        "fr": "fr/commanders_war_fan.png"
+        "en": "en/samurai_clan_banner.png",
+        "fr": "fr/samurai_clan_banner.png"
       },
-      "source": "Feudal Japan/Samurai/Commander's War Fan.md"
+      "source": "Feudal Japan/Samurai/Samurai Clan Banner.md"
     },
     {
-      "id": "golden_daruma",
-      "name": "Golden Daruma",
+      "id": "samurai_family_crest",
+      "name": "Samurai Family Crest",
       "order": 500,
       "era": "Feudal Japan",
       "set": "Samurai",
       "baseValue": 20,
       "copies": 3,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "For each artefact with an unmet condition, give all your artefacts 20 sell value.",
+      "keywordRaw": "Attachment: Any",
+      "keywords": [
+        {
+          "kind": "Attachment",
+          "target": "Any"
+        }
+      ],
+      "text": "The artefact this is attached to gains 20 sell value. If it's the only artefact from its Set, also double its final sell value.",
       "fr": {
-        "name": "Daruma d'Or",
-        "keyword": "",
-        "text": "Pour chaque artéfact ayant une condition non remplie, donnez 20 de valeur de vente à tous vos artéfacts."
+        "name": "Blason de Famille Samouraï",
+        "keyword": "Accessoire : Tous",
+        "text": "L'artéfact auquel celui-ci est attaché gagne 20 de valeur de vente. S'il est le seul de sa collection, sa valeur de vente finale est aussi doublée."
       },
-      "textHash": "5b9e37130498",
+      "textHash": "7cfe7329482b",
       "status": "automated",
       "art": {
-        "en": "en/golden_daruma.png",
-        "fr": "fr/golden_daruma.png"
+        "en": "en/samurai_family_crest.png",
+        "fr": "fr/samurai_family_crest.png"
       },
-      "source": "Feudal Japan/Samurai/Golden Daruma.md"
+      "source": "Feudal Japan/Samurai/Samurai Family Crest.md"
     },
     {
       "id": "golden_buddha",
@@ -1313,13 +1309,13 @@
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
-      "text": "This artefact loses 50 sell value for every other artefact you are selling with it.",
+      "text": "If this artefact is sold on the same turn it was drawn, multiply its final sell value by 0.",
       "fr": {
         "name": "Bouddha d'Or",
         "keyword": "",
-        "text": "Cet artéfact perd 50 de valeur de vente pour chaque autre artéfact que vous vendez avec lui."
+        "text": "Si cet artéfact est vendu au tour où il a été pioché, sa valeur de vente finale est multipliée par 0."
       },
-      "textHash": "955ad3f60330",
+      "textHash": "b4a89baffcff",
       "status": "automated",
       "art": {
         "en": "en/golden_buddha.png",
@@ -1335,20 +1331,24 @@
       "set": "Monk",
       "baseValue": 20,
       "copies": 4,
-      "keywordRaw": "Attachment: Feudal Japan",
+      "keywordRaw": "Priority +1, Attachment: Feudal Japan",
       "keywords": [
+        {
+          "kind": "Priority",
+          "value": 1
+        },
         {
           "kind": "Attachment",
           "target": "Feudal Japan"
         }
       ],
-      "text": "The artefact this is attached to gains sell value equal to the highest base value among the artefacts in your hand.",
+      "text": "Choose an artefact from your hand and shuffle it back into the deck. The artefact this is attached to gains sell value equal to the shuffled artefact's base value.",
       "fr": {
         "name": "Chapelet Sacré",
-        "keyword": "Accessoire : Japonais",
-        "text": "L'artéfact auquel celui-ci est attaché gagne une valeur de vente égale à la valeur de base la plus élevée parmi les artéfacts de votre main."
+        "keyword": "Priorité +1, Accessoire : Japonais",
+        "text": "Choisissez un artéfact de votre main et mélangez-le dans la pioche. L'artéfact auquel celui-ci est attaché gagne une valeur de vente égale à la valeur de base de l'artéfact mélangé."
       },
-      "textHash": "8c6fadd0a667",
+      "textHash": "8b0d0dda8f28",
       "status": "automated",
       "art": {
         "en": "en/sacred_prayer_beads.png",
@@ -1362,17 +1362,17 @@
       "order": 550,
       "era": "Feudal Japan",
       "set": "Monk",
-      "baseValue": 180,
+      "baseValue": 210,
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
-      "text": "This artefact loses 30 sell value for each trade you've participated in this turn.",
+      "text": "This artefact loses 70 sell value for each Set you are selling.",
       "fr": {
         "name": "Pot de la Modération",
         "keyword": "",
-        "text": "Cet artéfact perd 30 de valeur de vente pour chaque échange auquel vous avez participé ce tour-ci."
+        "text": "Cet artéfact perd 70 de valeur de vente pour chaque collection que vous vendez."
       },
-      "textHash": "b61c03c8d26c",
+      "textHash": "16fa79a3c924",
       "status": "automated",
       "art": {
         "en": "en/pot_of_moderation.png",
@@ -1388,15 +1388,20 @@
       "set": "Monk",
       "baseValue": 40,
       "copies": 3,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "Before unveiling: you can choose 2 artefacts you are selling. Their base values are swapped.",
+      "keywordRaw": "Priority +1",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": 1
+        }
+      ],
+      "text": "You can choose 2 artefacts you are selling. Their base values are swapped.",
       "fr": {
         "name": "Médaillon du Yin et du Yang",
-        "keyword": "",
-        "text": "Avant le dévoilement : vous pouvez choisir 2 artéfacts que vous vendez. Leurs valeurs de base sont échangées."
+        "keyword": "Priorité +1",
+        "text": "Vous pouvez choisir 2 artéfacts que vous vendez. Leurs valeurs de base sont échangées."
       },
-      "textHash": "7747519aef82",
+      "textHash": "106a67367a33",
       "status": "automated",
       "art": {
         "en": "en/yin_yang_medallion.png",
@@ -1405,8 +1410,8 @@
       "source": "Feudal Japan/Monk/Yin-Yang Medallion.md"
     },
     {
-      "id": "temple_bell",
-      "name": "Temple Bell",
+      "id": "golden_lotus",
+      "name": "Golden Lotus",
       "order": 570,
       "era": "Feudal Japan",
       "set": "Monk",
@@ -1414,43 +1419,19 @@
       "copies": 3,
       "keywordRaw": "",
       "keywords": [],
-      "text": "If you're only selling 5 artefacts or fewer, your artefacts gain sell value equal to half of the highest base value among the artefacts in your hand.",
+      "text": "If you are only selling artefacts from the Feudal Japan Era, double this artefact's final sell value.",
       "fr": {
-        "name": "Cloche du Temple",
+        "name": "Lotus Doré",
         "keyword": "",
-        "text": "Si vous ne vendez que 5 artéfacts ou moins, vos artéfacts gagnent une valeur de vente égale à la moitié de la valeur de base la plus élevée parmi les artéfacts de votre main."
+        "text": "Si vous ne vendez que des artéfacts de l'époque du Japon Féodal, la valeur de vente finale de cet artéfact est doublée."
       },
-      "textHash": "44bc3b652c52",
+      "textHash": "234447773735",
       "status": "automated",
       "art": {
-        "en": "en/temple_bell.png",
-        "fr": "fr/temple_bell.png"
+        "en": "en/golden_lotus.png",
+        "fr": "fr/golden_lotus.png"
       },
-      "source": "Feudal Japan/Monk/Temple Bell.md"
-    },
-    {
-      "id": "obsidian_dagger",
-      "name": "Obsidian Dagger",
-      "order": 580,
-      "era": "Aztec Empire",
-      "set": "Hunger of the Gods",
-      "baseValue": 30,
-      "copies": 4,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "Before unveiling: you can choose an artefact from your hand. It will be destroyed during the sale to give all your artefacts 20 sell value.",
-      "fr": {
-        "name": "Dague d'Obsidienne",
-        "keyword": "",
-        "text": "Avant le dévoilement : vous pouvez choisir un artéfact de votre main. Il sera détruit pendant la vente pour donner 20 de valeur de vente à tous vos artéfacts."
-      },
-      "textHash": "d3882716a7e0",
-      "status": "automated",
-      "art": {
-        "en": "en/obsidian_dagger.png",
-        "fr": "fr/obsidian_dagger.png"
-      },
-      "source": "Aztec Empire/Hunger of the Gods/Obsidian Dagger.md"
+      "source": "Feudal Japan/Monk/Golden Lotus.md"
     },
     {
       "id": "sacrificial_bowl",
@@ -1458,17 +1439,22 @@
       "order": 590,
       "era": "Aztec Empire",
       "set": "Hunger of the Gods",
-      "baseValue": 70,
-      "copies": 3,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "If your hand is empty, triple this artefact's final sell value.",
+      "baseValue": 30,
+      "copies": 4,
+      "keywordRaw": "Priority +1",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": 1
+        }
+      ],
+      "text": "You can choose 2 artefacts from your hand and destroy them. This artefact gains 30 sell value for each. If they were from the same Set, also double this artefact's final sell value.",
       "fr": {
         "name": "Coupe Sacrificielle",
-        "keyword": "",
-        "text": "Si votre main est vide, la valeur de vente finale de cet artéfact est triplée."
+        "keyword": "Priorité +1",
+        "text": "Vous pouvez choisir 2 artéfacts de votre main et les détruire. Cet artéfact gagne 30 de valeur de vente pour chacun. S'ils étaient de la même collection, sa valeur de vente finale est aussi doublée."
       },
-      "textHash": "f607bc509c39",
+      "textHash": "5959c9b3e026",
       "status": "automated",
       "art": {
         "en": "en/sacrificial_bowl.png",
@@ -1482,8 +1468,8 @@
       "order": 600,
       "era": "Aztec Empire",
       "set": "Hunger of the Gods",
-      "baseValue": 30,
-      "copies": 3,
+      "baseValue": 60,
+      "copies": 4,
       "keywordRaw": "",
       "keywords": [],
       "text": "If you destroy this artefact during the selling phase, give all your artefacts 40 sell value.",
@@ -1507,7 +1493,7 @@
       "era": "Aztec Empire",
       "set": "Hunger of the Gods",
       "baseValue": 50,
-      "copies": 3,
+      "copies": 4,
       "keywordRaw": "",
       "keywords": [],
       "text": "During the trading phase, you can destroy this artefact to draw 3 artefacts. Choose 1 to keep and put on display and destroy the other 2.",
@@ -1531,7 +1517,7 @@
       "era": "Aztec Empire",
       "set": "Hunger of the Gods",
       "baseValue": 50,
-      "copies": 3,
+      "copies": 4,
       "keywordRaw": "",
       "keywords": [],
       "text": "This artefact gains 50 sell value for every artefact you've destroyed this turn.",
@@ -1556,15 +1542,20 @@
       "set": "The Final Eclipse",
       "baseValue": 50,
       "copies": 3,
-      "keywordRaw": "",
-      "keywords": [],
+      "keywordRaw": "Priority −1",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": -1
+        }
+      ],
       "text": "After the sale, if this is the last turn: if this artefact is still in your hand, destroy it to gain 300 gold.",
       "fr": {
         "name": "Urne Scellée de l'Empereur",
-        "keyword": "",
+        "keyword": "Priorité −1",
         "text": "Après la vente, si c'est le dernier tour de la partie : si cet artéfact est toujours dans votre main, détruisez-le pour gagner 300 or."
       },
-      "textHash": "4d3c7c646cf5",
+      "textHash": "33eb70014e9e",
       "status": "automated",
       "art": {
         "en": "en/emperors_sealed_urn.png",
@@ -1628,15 +1619,20 @@
       "set": "The Final Eclipse",
       "baseValue": 50,
       "copies": 3,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "Before unveiling, if this is the last turn: you can choose up to 3 artefacts from your hand. They will be destroyed during the sale, and this artefact gains 50 sell value for each one.",
+      "keywordRaw": "Priority +2",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": 2
+        }
+      ],
+      "text": "If this is the last turn: draw 3 artefacts. You can destroy any of them. This artefact gains 40 sell value for each one you destroy.",
       "fr": {
         "name": "Torche du Dernier Jour",
-        "keyword": "",
-        "text": "Avant le dévoilement, si c'est le dernier tour de la partie : vous pouvez choisir jusqu'à 3 artéfacts de votre main. Ils seront détruits pendant la vente, et cet artéfact gagne 50 de valeur de vente pour chacun d'eux."
+        "keyword": "Priorité +2",
+        "text": "Si c'est le dernier tour de la partie : piochez 3 artéfacts. Vous pouvez en détruire autant que vous voulez. Cet artéfact gagne 40 de valeur de vente pour chacun que vous détruisez."
       },
-      "textHash": "6b7832b6a3d8",
+      "textHash": "61c23c7101df",
       "status": "automated",
       "art": {
         "en": "en/torch_of_the_last_day.png",
@@ -1767,15 +1763,20 @@
       "set": "Curse of the Serpent",
       "baseValue": 100,
       "copies": 3,
-      "keywordRaw": "",
-      "keywords": [],
-      "text": "On unveiling: destroy your entire hand. If you are selling 4 or more artefacts from the Curse of the Serpent Set, give all your other artefacts 30 sell value instead.",
+      "keywordRaw": "Priority −2",
+      "keywords": [
+        {
+          "kind": "Priority",
+          "value": -2
+        }
+      ],
+      "text": "After the sale: destroy your entire hand, unless you sold 4 or more artefacts from the Curse of the Serpent Set. If you did, give all your other artefacts 30 sell value.",
       "fr": {
         "name": "Crâne d'Obsidienne",
-        "keyword": "",
-        "text": "Au dévoilement : détruisez toute votre main. Si vous vendez 4 artéfacts ou plus de la collection Malédiction du Serpent, donnez plutôt 30 de valeur de vente à tous vos autres artéfacts."
+        "keyword": "Priorité −2",
+        "text": "Après la vente : détruisez toute votre main, sauf si vous avez vendu 4 artéfacts ou plus de la collection Malédiction du Serpent. Dans ce cas, donnez 30 de valeur de vente à tous vos autres artéfacts."
       },
-      "textHash": "b86e42259ce0",
+      "textHash": "4b1ec8bc2269",
       "status": "automated",
       "art": {
         "en": "en/obsidian_skull.png",

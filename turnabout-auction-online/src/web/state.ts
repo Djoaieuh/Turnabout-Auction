@@ -19,7 +19,6 @@ export interface UIPlayer {
   firstTrade: boolean;
   tradedWith: string[];
   trades: number;
-  mapPartsSoldBefore: number;
   destroyedBefore: number;
   choices: Record<string, unknown>;
   manual: Record<string, ManualEntry>;
@@ -29,6 +28,8 @@ export interface UIState {
   turn: number;
   lang: "en" | "fr";
   players: UIPlayer[];
+  /** Captain Kidd's Lost Treasures destroyed with their ability so far (every player's). */
+  lostTreasures?: number;
 }
 
 let counter = 0;
@@ -38,7 +39,7 @@ export const newNode = (card: string): UINode => ({ uid: newUid(), card, attache
 
 export const newPlayer = (id: string): UIPlayer => ({
   id, gold: 200, sale: [], kept: [], firstTrade: false, tradedWith: [], trades: 0,
-  mapPartsSoldBefore: 0, destroyedBefore: 0, choices: {}, manual: {},
+  destroyedBefore: 0, choices: {}, manual: {},
 });
 
 export const initialState = (lang: "en" | "fr" = "en"): UIState => ({ turn: 1, lang, players: [newPlayer(lang === "fr" ? "Vous" : "You")] });
@@ -57,9 +58,10 @@ export function toSellInput(s: UIState): SellInput {
   };
   return {
     turn: s.turn,
+    lostTreasures: s.lostTreasures ?? 0,
     players: s.players.map((p): PlayerInput => ({
       id: p.id, gold: p.gold, sale: p.sale.map(node), kept: p.kept, firstTrade: p.firstTrade,
-      tradedWith: p.tradedWith, trades: p.trades, mapPartsSoldBefore: p.mapPartsSoldBefore,
+      tradedWith: p.tradedWith, trades: p.trades,
       destroyedBefore: p.destroyedBefore, state: flags(p.sale, {}), choices: p.choices, manual: p.manual,
     })),
   };
@@ -94,10 +96,11 @@ export function attachmentTarget(c: Card): string | null {
   const k = c.keywords.find((k) => k.kind === "Attachment");
   return k && k.kind === "Attachment" ? k.target : null;
 }
-export function canAttachTo(attachment: Card, target: Card): boolean {
+/** `inWagon`: the target is stored in an Imperial War Wagon, so it's Feudal Japan too. */
+export function canAttachTo(attachment: Card, target: Card, inWagon = false): boolean {
   const t = attachmentTarget(attachment);
   if (!t) return false;
-  return t === "Any" || t === target.era || t === target.set;
+  return t === "Any" || t === target.era || (inWagon && t === "Feudal Japan") || t === target.set;
 }
 
 /** Problems with how the sale is set up (Two-Set Rule, keywords). */
@@ -109,13 +112,15 @@ export function saleProblems(p: UIPlayer, catalog: Map<string, Card>): string[] 
     const c = catalog.get(node.card)!;
     if (how === "attached" && parent) {
       const target = effectiveCard(parent, p.sale, catalog);
+      const inWagon = walk(p.sale).some((w) => w.node.uid === parent.uid && w.how === "stored" && w.parent?.card === "imperial_war_wagon");
       if (!attachmentTarget(c)) out.push(L(`${c.name} has no Attachment keyword, so it can't be attached.`, `${cardLabel(c)} n'a pas le mot-clé Accessoire, il ne peut donc pas être attaché.`));
-      else if (!canAttachTo(c, target)) out.push(L(`${c.name} (Attachment: ${attachmentTarget(c)}) can't be attached to ${target.name}.`, `${cardLabel(c)} (Accessoire : ${attachLabel(attachmentTarget(c)!)}) ne peut pas être attaché à ${cardLabel(target)}.`));
+      else if (!canAttachTo(c, target, inWagon)) out.push(L(`${c.name} (Attachment: ${attachmentTarget(c)}) can't be attached to ${target.name}.`, `${cardLabel(c)} (Accessoire : ${attachLabel(attachmentTarget(c)!)}) ne peut pas être attaché à ${cardLabel(target)}.`));
     }
     if (how === "stored" && containerSize(effectiveCard(node, p.sale, catalog)) > 0) out.push(L(`${c.name} is a container, so it can't be stored inside another artefact.`, `${cardLabel(c)} est un réceptacle : il ne peut pas être stocké dans un autre artéfact.`));
     if (node.attached.length > 1) out.push(L(`${c.name} can only have 1 attachment.`, `${cardLabel(c)} ne peut avoir qu'un seul accessoire.`));
     if (node.stored.length > containerSize(c)) out.push(L(`${c.name} holds ${containerSize(c)}, not ${node.stored.length}.`, `${cardLabel(c)} contient ${containerSize(c)} artéfact${containerSize(c) > 1 ? "s" : ""}, pas ${node.stored.length}.`));
-    if (node.card === "convincing_forgery" && !node.copies) out.push(L(`${c.name}: choose what it copies.`, `${cardLabel(c)} : choisissez ce qu'il copie.`));
+    if (c.id === "captains_trophy_chest" && new Set(node.stored.map((x) => catalog.get(x.card)?.era).filter((e) => e && e !== "Pirate")).size < 3)
+      out.push(L(`${c.name} can only be sold with artefacts from 3 different Eras inside it (not Pirate).`, `${cardLabel(c)} ne peut être vendu que s'il contient des artéfacts de 3 époques différentes (autres que Pirate).`));
   }
   return out;
 }

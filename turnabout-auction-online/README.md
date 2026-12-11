@@ -63,8 +63,9 @@ Every phase ends the same way: each player presses **Ready** (next to their name
 
 2. **Draw:** your new cards appear in the middle of the table. Click the ones to hide in your reserve (up to 4), then Ready. Nobody's cards land on the table until everyone is ready.
 3. **Trade:** talk on Discord. Hand over cards and gold with **Tools** (top right): give a card face up or face down, give gold. Hover a reserve card and press Reveal to put it on display.
-4. **Sell:** click cards in your hand to put them up for sale in the middle. Click a card in your sale to store or attach cards, or take it back. Choices made *before unveiling* (Obsidian Dagger, Torch of the Last Day, Yin-Yang Medallion) appear under your sale; only you see them, and set-aside cards are marked in your hand. Nobody sees your sale until everyone is ready.
-5. **Results (the unveiling):** every sale is shown with a value on each card; hover a card for its breakdown. Open your sale to answer what the unveiling asks (what you destroy for each Eye of Ra, the order of your own *On unveiling* effects, a Lens of Ra tie) and your "of your choice" decisions, check the numbers, then Ready. When everyone is, gold is paid, *After the sale* effects happen, sold cards go to the discard pile and the next turn starts.
+4. **Sell, Step 1 (Choose):** click cards in your hand to put them up for sale in the middle. Click a card in your sale to store or attach cards, or take it back. Nobody sees your sale until everyone is ready.
+5. **Sell, Step 2 (Actions):** every sale is flipped. The middle panel asks for your *Priority +X* actions, one priority at a time (+3, then +2, then +1): what each Eye of Ra destroys, what the Sacrificial Bowl, Torch of the Last Day or Prayer Beads take from your hand, the Yin-Yang swap, the Pearls' target. Do your own same-priority actions in the order you want. A priority with nothing to answer is skipped.
+6. **Sell, Steps 3 and 4 (The sale, After the sale):** every sale is shown with a value on each card; hover a card for its breakdown. Open your sale for the last "of your choice" decisions (Victor's Crown, Spear of Mercy, a Lens of Ra tie), check the numbers, then Ready. When everyone is, gold is paid, *Priority −X* (after the sale) effects happen, sold cards go to the discard pile and the next turn starts.
 
 After turn 5 the standings and winner are shown.
 
@@ -216,6 +217,6 @@ The table shows Joe's finished card renders from the `cards` folder (`artDir` in
 npm test
 ```
 
-`tests/sell.test.ts` holds the sample sales Joe checked (some recomputed for 0.2 and 0.3, noted in the file; the Forgery one was dropped in 0.3), the rulebook examples, the rulings and the 0.2 and 0.3 changes. It reads `data/cards.json`, so after a card edit, re-import first: a test that then fails points at a card whose handler needs updating. `tests/import.test.ts` uses small invented cards in `tests/fixtures`. When `config.json` (or the `VAULT_DIR` environment variable) points to the vault, one more test imports the real cards and checks there are no errors.
+`tests/sell.test.ts` holds the sample sales Joe checked (some recomputed for 0.2 and 0.3, noted in the file; the Forgery one was dropped in 0.3), the rulebook examples, the rulings and the 0.2, 0.3 and 0.4 changes. It reads `data/cards.json`, so after a card edit, re-import first: a test that then fails points at a card whose handler needs updating. `tests/import.test.ts` uses small invented cards in `tests/fixtures`. When `config.json` (or the `VAULT_DIR` environment variable) points to the vault, one more test imports the real cards and checks there are no errors.
 
 Joe's rulings for the calculator are in `docs/rulings.md`. Game records from before 0.1 are not used as test data.

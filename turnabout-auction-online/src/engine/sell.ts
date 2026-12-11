@@ -1,5 +1,5 @@
 import type { Card } from "../cards/types.js";
-import { alive, destroyHeld, unitsOf, type Ctx, type Item, type Player, type Unit } from "./context.js";
+import { alive, priorityOf, unitsOf, type Ctx, type Item, type Player, type Unit } from "./context.js";
 import { handlers, type Handler } from "./handlers.js";
 import type { Modifier, PlayerResult, SaleNode, SellInput, SellResult, UnitResult } from "./types.js";
 import { cardLabel, inLang, L, lang, type Lang } from "../i18n.js";
@@ -37,11 +37,11 @@ function sellIn(input: SellInput, cards: Card[]): SellResult {
     if (!c) throw new Error(`Unknown card "${id}"`);
     return c;
   };
-  const ctx: Ctx = { turn: input.turn, lastTurn: input.lastTurn ?? 5, players: [], catalog, crownOfRaActive: false };
+  const ctx: Ctx = { turn: input.turn, lastTurn: input.lastTurn ?? 5, players: [], catalog, crownOfRaActive: false, lostTreasures: input.lostTreasures ?? 0 };
 
   // ---- 1. Build every player's sale ----
   for (const pi of input.players) {
-    const result: PlayerResult = { id: pi.id, units: [], saleTotal: 0, gold: [], total: 0, destroyed: [], nextTurn: [], prompts: [], manual: [] };
+    const result: PlayerResult = { id: pi.id, units: [], saleTotal: 0, gold: [], total: 0, destroyed: [], nextTurn: [], prompts: [], manual: [], actions: [] };
     const kept = (pi.kept ?? []).map((h) => ({ uid: h.uid, card: get(h.card), destroyed: false }));
     const p: Player = {
       input: pi, id: pi.id, gold: pi.gold, items: [], kept, keptAtReveal: kept.map((h) => ({ ...h })),
@@ -51,7 +51,7 @@ function sellIn(input: SellInput, cards: Card[]): SellResult {
       const printed = get(node.card);
       const item: Item = {
         uid: node.uid, owner: p, node, printed, card: printed, attached: [], stored: [],
-        outer: undefined as unknown as Item, active: true, automated: false, destroyed: false, base: 0, units: [], conds: [], setAside: [],
+        outer: undefined as unknown as Item, active: true, automated: false, destroyed: false, base: 0, units: [], conds: [], did: {},
       };
       item.outer = outer ?? item;
       if (how === "attached") { item.attachedTo = parent; parent!.attached.push(item); }
@@ -104,48 +104,29 @@ function sellIn(input: SellInput, cards: Card[]): SellResult {
     for (const { i, h } of list) (h[phase] as (i: Item, c: Ctx) => void)(i, ctx);
   };
 
-  // ---- 4. Before unveiling: artefacts from the hand set aside face down (Dagger, Torch). They leave the hand now
-  //         and are destroyed after the unveiling, unless the card that set them aside was destroyed (then they go back). ----
-  for (const p of ctx.players)
-    for (const i of p.items) {
-      const h = handlerFor(i.card);
-      const max = i.active ? h?.setAside?.(i, ctx) ?? 0 : 0;
-      if (!max) continue;
-      const v = p.input.choices?.[i.uid];
-      const uids = (Array.isArray(v) ? v : typeof v === "string" && v ? [v] : []).slice(0, max);
-      for (const uid of uids) {
-        const k = p.kept.findIndex((x) => x.uid === uid);
-        if (k < 0) continue; // not in the hand, or already set aside by another card
-        const [held] = p.kept.splice(k, 1);
-        i.setAside.push(held);
-      }
+  // ---- Step 2: Actions. Every Priority +X action, highest priority first. Actions at the same priority happen at the same
+  //      moment; a player's own ones in the order they chose (`actionOrder`). Each level's to-do list is reported in
+  //      `actions` (the table asks one level at a time, so the answers for higher levels are always in by then). ----
+  const order = (p: Player) => (p.input.choices?.actionOrder as string[] | undefined) ?? [];
+  const actors = () => ctx.players.flatMap((p) => p.items.filter((i) => i.active && !i.destroyed && priorityOf(i.card) > 0 && handlerFor(i.card)?.act && handlerFor(i.card)!.acts?.(i, ctx) !== false));
+  const done = (p: Player, key: string) => p.input.choices?.[key] !== undefined && p.input.choices?.[key] !== null;
+  for (let level = Math.max(0, ...actors().map((i) => priorityOf(i.card))); level > 0; level--) {
+    const now = actors().filter((i) => priorityOf(i.card) === level);
+    if (!now.length) continue;
+    for (const i of now) {
+      const kind = handlerFor(i.card)!.kind!;
+      if (kind === "eye") { // every player with something on sale answers every Eye of Ra
+        for (const p of ctx.players) if (alive(p).length) p.result.actions.push({ key: `eye:${i.uid}`, uid: i.uid, card: i.card.id, owner: i.owner.id, priority: level, kind, done: done(p, `eye:${i.uid}`) });
+      } else i.owner.result.actions.push({ key: i.uid, uid: i.uid, card: i.card.id, owner: i.owner.id, priority: level, kind, done: done(i.owner, i.uid) });
     }
-  // Base value swaps chosen before unveiling (Yin-Yang Medallion): the Eye of Ra sees them
-  run("beforeUnveil");
-
-  /** A card destroyed before its set-aside artefacts are destroyed gives them back to the hand (Joe, 3 Dec). */
-  const giveBack = () => {
-    for (const p of ctx.players)
-      for (const i of p.items) if (i.destroyed && i.setAside.length) { p.kept.push(...i.setAside); i.setAside = []; }
-  };
-
-  // ---- 5. On unveiling: effects that go first (Eye of Ra) for everyone, then each player's own, in the order they chose ----
-  const unveiling = (first: boolean) => ctx.players.flatMap((p) => p.items.filter((i) => {
-    const h = handlerFor(i.card);
-    return i.active && !i.destroyed && h?.unveil && !!h.unveilFirst === first;
-  }));
-  for (const i of unveiling(true)) handlerFor(i.card)!.unveil!(i, ctx); // they all trigger, even one destroyed by another
-  giveBack();
-  for (const p of ctx.players) {
-    const order = (p.input.choices?.unveilOrder as string[] | undefined) ?? [];
-    const own = unveiling(false).filter((i) => i.owner === p);
-    const rank = (i: Item) => { const k = order.indexOf(i.uid); return k < 0 ? order.length + own.indexOf(i) : k; };
-    for (const i of [...own].sort((a, b) => rank(a) - rank(b))) if (!i.destroyed) handlerFor(i.card)!.unveil!(i, ctx);
+    const rank = (i: Item) => {
+      const o = order(i.owner);
+      const k = o.indexOf(handlerFor(i.card)!.kind === "eye" ? `eye:${i.uid}` : i.uid);
+      return k < 0 ? o.length + now.indexOf(i) : k;
+    };
+    // listed first, so an Eye of Ra destroyed by another one still acts (same moment)
+    for (const i of [...now].sort((a, b) => rank(a) - rank(b))) handlerFor(i.card)!.act!(i, ctx);
   }
-  giveBack();
-  // the set-aside artefacts are destroyed during the sale; they count as destroyed this turn
-  for (const p of ctx.players)
-    for (const i of p.items) for (const held of i.setAside) destroyHeld(p, held, cardLabel(i.card), "setAside");
 
   // ---- Step 3. Base value changes first (Serpent Locket) ----
   run("base", (h) => h.baseOrder ?? 0);
@@ -201,10 +182,17 @@ function sellIn(input: SellInput, cards: Card[]): SellResult {
   // ---- 10. Gold from the sale (Serpent's Eye caps it) ----
   run("gold");
 
-  // ---- 11. After the sale, once every player has been paid ----
-  run("afterSale");
-  for (const p of ctx.players)
-    for (const h of p.kept) handlers[h.card.id]?.hash === h.card.textHash && handlers[h.card.id].kept?.(h, p, ctx);
+  // ---- Step 4: After the sale, once every player has been paid: Priority −1, then −2… Same priority, same moment
+  //      (a player's own ones never change each other's result with the current cards, so nobody is asked to order them). ----
+  const afterSold = () => ctx.players.flatMap((p) => alive(p).filter((i) => i.active && handlerFor(i.card)?.after));
+  const afterKept = () => ctx.players.flatMap((p) => p.kept.filter((h) => !h.destroyed && handlers[h.card.id]?.hash === h.card.textHash && handlers[h.card.id].kept).map((h) => ({ h, p })));
+  const afterLevels = [...new Set([...afterSold().map((i) => priorityOf(i.card)), ...afterKept().map((x) => priorityOf(x.h.card))])].filter((v) => v < 0).sort((a, b) => b - a);
+  for (const level of afterLevels) {
+    const sold = afterSold().filter((i) => priorityOf(i.card) === level);
+    const kept = afterKept().filter((x) => priorityOf(x.h.card) === level);
+    for (const i of sold) handlerFor(i.card)!.after!(i, ctx, level);
+    for (const { h, p } of kept) handlers[h.card.id].kept!(h, p, ctx, level);
+  }
   for (const p of ctx.players)
     if (ctx.turn < ctx.lastTurn) for (const i of alive(p)) if (i.active && i.automated) handlerFor(i.card)?.nextTurn?.(i, ctx);
 

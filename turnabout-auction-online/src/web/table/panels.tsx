@@ -1,9 +1,9 @@
 // The middle of the table: what the current phase asks of you.
 import { useState } from "react";
-import type { SaleNode } from "../../engine/types.js";
-import { canAttachTo, containerSize, effectiveCard, SECRET_CHOICE, walkSale } from "../../game/validate.js";
+import type { SaleNode, StepAction } from "../../engine/types.js";
+import { canAttachTo, containerSize, effectiveCard, walkSale } from "../../game/validate.js";
 import type { CardInst, OfferView, Pending, PlayerView } from "../../game/types.js";
-import { catalog, ChoiceControls, HAS_CHOICE, hasUnveilChoices, nameOf as cardNameOf, type Lang } from "../shared.js";
+import { catalog, HAS_CHOICE, hasUnveilChoices, nameOf as cardNameOf, type Lang } from "../shared.js";
 import { setLabel } from "../../i18n.js";
 import { useT, type T } from "../i18n.js";
 import { Card, Carousel } from "./cards.js";
@@ -13,13 +13,12 @@ export function Center({ view, send, lang, sale, setOverlay }: { view: PlayerVie
   const pending = view.mine.pending[0];
   // keyed by the question, so a pick made on one screen never carries over to the next
   if (pending) return <PendingPrompt key={pending.id} view={view} send={send} lang={lang} q={pending} />;
-  const eye = view.phase === "results" && !view.spectating && !view.mine.confirmed ? resultsIn(view, lang)?.players.find((p) => p.id === view.me)?.prompts.find((x) => x.uid.startsWith("eye:")) : undefined;
-  if (eye) return <EyeOfRaPrompt key={eye.uid} view={view} send={send} lang={lang} promptKey={eye.uid} />;
-  if (view.spectating && (view.phase === "draw" || view.phase === "sell")) return <Watching view={view} />;
+  if (view.spectating && (view.phase === "draw" || view.phase === "sell" || view.phase === "actions")) return <Watching view={view} />;
   switch (view.phase) {
     case "draw": return <DrawTray view={view} lang={lang} sale={sale} />;
     case "trade": return <TradePanel view={view} send={send} lang={lang} setOverlay={setOverlay} />;
     case "sell": return <SaleBuilder view={view} lang={lang} sale={sale} />;
+    case "actions": return <ActionsPanel view={view} send={send} lang={lang} />;
     case "results": return <Leaderboard view={view} setOverlay={setOverlay} />;
     case "finished": return <FinalStandings view={view} setOverlay={setOverlay} />;
     default: return null;
@@ -33,7 +32,9 @@ function Watching({ view }: { view: PlayerView }) {
   const { t } = useT();
   return (
     <div className="panel-body">
-      <h3>{view.phase === "draw" ? t("The players are placing their new cards", "Les joueurs placent leurs nouvelles cartes") : t("The players are choosing their sales", "Les joueurs préparent leurs ventes")}</h3>
+      <h3>{view.phase === "draw" ? t("The players are placing their new cards", "Les joueurs placent leurs nouvelles cartes")
+        : view.phase === "actions" ? t(`Step 2 · Priority +${view.actionLevel} actions`, `Étape 2 · actions de Priorité +${view.actionLevel}`)
+        : t("The players are choosing their sales", "Les joueurs préparent leurs ventes")}</h3>
       <div className="watch-list">
         {view.players.map((p) => {
           const st = statusOf(view, p, t);
@@ -158,6 +159,15 @@ function PendingPrompt({ view, send, lang, q }: { view: PlayerView; send: Send; 
           <button className="btn primary" disabled={pick.length !== 1} onClick={() => send({ type: "resolve", id: q.id, uid: pick[0] })}>{t("Reveal it", "Le révéler")}</button>
         </div>
       );
+    case "search":
+      return (
+        <div className="panel-body">
+          <h3>{t(`${src}: pick an artefact from the deck`, `${src} : prenez un artéfact dans la pioche`)}</h3>
+          <p className="panel-text">{t(`The deck has these artefacts from the ${setLabel(q.set, "en")} Set. The one you pick is drawn, then the deck is shuffled.`, `La pioche contient ces artéfacts de la collection ${setLabel(q.set, "fr")}. Celui que vous choisissez est pioché, puis la pioche est mélangée.`)}</p>
+          {row(q.options.map((id) => ({ uid: id, card: id })), 1)}
+          <button className="btn primary" disabled={pick.length !== 1} onClick={() => send({ type: "resolve", id: q.id, card: pick[0] })}>{t("Draw it", "Le piocher")}</button>
+        </div>
+      );
     case "destroy":
       return (
         <div className="panel-body">
@@ -170,30 +180,114 @@ function PendingPrompt({ view, send, lang, q }: { view: PlayerView; send: Send; 
   }
 }
 
-// ---------------- Eye of Ra ----------------
+// ---------------- Sell phase, Step 2: priority actions ----------------
 
-/** Every player picks, themselves, which of their sold artefacts an Eye of Ra destroys. */
-function EyeOfRaPrompt({ view, send, lang, promptKey }: { view: PlayerView; send: Send; lang: Lang; promptKey: string }) {
-  const { t, n } = useT();
-  const [pick, setPick] = useState<string | null>(null);
-  const mySale = view.sales?.[view.me] ?? [];
-  const nodes = walkSale(mySale).map((w) => w.node);
-  const eyeUid = promptKey.slice(4);
-  const owner = view.players.find((p) => walkSale(view.sales?.[p.seat] ?? []).some((w) => w.node.uid === eyeUid));
-  const eyeName = cardNameOf("eye_of_ra", lang);
-  const base = (uid: string) => { const node = nodes.find((x) => x.uid === uid)!; return effectiveCard(node, mySale, catalog).baseValue ?? 0; };
+/** Step 2: your priority actions at the priority being resolved, one card at a time, in the order you choose. */
+function ActionsPanel({ view, send, lang }: { view: PlayerView; send: Send; lang: Lang }) {
+  const { t } = useT();
+  const res = resultsIn(view, lang);
+  const mine = res?.players.find((p) => p.id === view.me);
+  const open = (mine?.actions ?? []).filter((x) => !x.done && x.priority === view.actionLevel);
+  const waiting = view.players.filter((p) => p.seat !== view.me && (res?.players.find((x) => x.id === p.seat)?.actions ?? []).some((x) => !x.done && x.priority === view.actionLevel)).map((p) => p.name);
   return (
-    <div className="panel-body">
-      <h3>{owner?.seat === view.me ? t(`Your ${eyeName}`, `Votre ${eyeName}`) : t(`${owner?.name ?? "A player"}'s ${eyeName}`, `${eyeName} de ${owner?.name ?? "un joueur"}`)}</h3>
-      <p className="panel-text">{t("Choose one of the artefacts you're selling to destroy. It no longer counts as sold, and you gain double its base value in gold.", "Choisissez un des artéfacts que vous vendez à détruire. Il ne compte plus comme vendu, et vous gagnez le double de sa valeur de base en or.")}</p>
-      <Carousel gap={8} label={t("your sale", "votre vente")}>
-        {nodes.map((x) => <Card key={x.uid} id={x.card} uid={x.uid} lang={lang} w={70} selected={pick === x.uid} onClick={() => setPick(pick === x.uid ? null : x.uid)} />)}
-      </Carousel>
-      <button className="btn primary" disabled={!pick} onClick={() => send({ type: "setChoices", choices: { ...view.mine.choices, [promptKey]: pick }, manual: view.mine.manual })}>
-        {pick ? t(`Destroy it (+${n(2 * base(pick))} gold)`, `Le détruire (+${n(2 * base(pick))} or)`) : t("Destroy it", "Le détruire")}
-      </button>
+    <div className="panel-body actions">
+      <h3>{t(`Step 2 · Priority +${view.actionLevel ?? ""}`, `Étape 2 · Priorité +${view.actionLevel ?? ""}`)}</h3>
+      {open.length === 0
+        ? <p className="panel-text">{t("Nothing for you to do at this priority.", "Rien à faire pour vous à cette priorité.")} {waiting.length ? t(`Waiting for ${waiting.join(", ")}.`, `En attente de ${waiting.join(", ")}.`) : ""}</p>
+        : <>
+            {open.length > 1 && <p className="panel-text small">{t("These happen at the same moment: do them in the order you want.", "Elles ont lieu au même moment : faites-les dans l'ordre que vous voulez.")}</p>}
+            {open.map((x) => <ActionTask key={x.key} view={view} send={send} lang={lang} task={x} />)}
+            {waiting.length > 0 && <p className="panel-text small">{t(`Also waiting for ${waiting.join(", ")}.`, `En attente aussi de ${waiting.join(", ")}.`)}</p>}
+          </>}
     </div>
   );
+}
+
+function ActionTask({ view, send, lang, task }: { view: PlayerView; send: Send; lang: Lang; task: StepAction }) {
+  const { t, n } = useT();
+  const [pick, setPick] = useState<string[]>([]);
+  const mySale = view.sales?.[view.me] ?? [];
+  const res = resultsIn(view, lang)?.players.find((p) => p.id === view.me);
+  const gone = new Set((res?.destroyed ?? []).filter((d) => d.from === "sale").map((d) => d.uid));
+  const sold = walkSale(mySale).map((w) => ({ uid: w.node.uid, card: effectiveCard(w.node, mySale, catalog).id }));
+  // an Eye of Ra is answered before anything is destroyed; later priorities only see what's still on sale
+  const onSale = task.kind === "eye" ? sold : sold.filter((c) => !gone.has(c.uid));
+  const soldUids = new Set(sold.map((c) => c.uid));
+  const handNow = [...view.mine.reserve, ...view.mine.display].filter((c) => !soldUids.has(c.uid));
+  const bowlPicks = new Set(Object.entries(view.mine.actions ?? {}).filter(([k]) => res?.actions.some((a) => a.key === k && a.kind === "bowl")).flatMap(([, v]) => (Array.isArray(v) ? v : [])) as string[]);
+  const usedByEyes = new Set(Object.entries(view.mine.actions ?? {}).filter(([k]) => k.startsWith("eye:")).map(([, v]) => v as string));
+  const toggle = (uid: string, max: number) => setPick((p) => (p.includes(uid) ? p.filter((u) => u !== uid) : max === 1 ? [uid] : p.length < max ? [...p, uid] : p));
+  const row = (cards: CardInst[], max: number) => (
+    <Carousel gap={8} label={t("cards", "cartes")}>
+      {cards.map((c) => <Card key={c.uid} id={c.card} uid={c.uid} lang={lang} w={62} selected={pick.includes(c.uid)} onClick={() => toggle(c.uid, max)} />)}
+    </Carousel>
+  );
+  const card = cardNameOf(task.card, lang);
+  const owner = task.owner === view.me ? "" : t(` (${nameOf(view, task.owner)})`, ` (${nameOf(view, task.owner)})`);
+  const go = (answer: unknown) => { send({ type: "act", key: task.key, answer }); setPick([]); };
+  const base = (id: string) => catalog.get(id)?.baseValue ?? 0;
+  switch (task.kind) {
+    case "eye": {
+      const options = onSale.filter((c) => !usedByEyes.has(c.uid));
+      const chosen = options.find((c) => c.uid === pick[0]);
+      if (!options.length) return (
+        <div className="task">
+          <b>{card}{owner}</b> <span className="quiet small">{t("Another Eye of Ra already destroyed your last artefact on sale.", "Un autre Œil de Râ a déjà détruit votre dernier artéfact en vente.")}</span>
+          <button className="btn primary small" onClick={() => go(null)}>{t("OK", "OK")}</button>
+        </div>
+      );
+      return (
+        <div className="task">
+          <b>{card}{owner}</b> <span className="quiet small">{t("Destroy one of the artefacts you're selling: it no longer counts as sold, and you gain double its base value.", "Détruisez un des artéfacts que vous vendez : il ne compte plus comme vendu, et vous gagnez le double de sa valeur de base.")}</span>
+          <div className="task-row">{row(options, 1)}<button className="btn primary small" disabled={!chosen} onClick={() => go(pick[0])}>{chosen ? t(`Destroy it (+${n(2 * base(chosen.card))} gold)`, `Le détruire (+${n(2 * base(chosen.card))} or)`) : t("Destroy it", "Le détruire")}</button></div>
+        </div>
+      );
+    }
+    case "torch": {
+      const drew = new Set(view.mine.torchDrawn?.[task.uid] ?? []);
+      const options = handNow.filter((c) => drew.has(c.uid));
+      return (
+        <div className="task">
+          <b>{card}</b> <span className="quiet small">{t("It drew these: destroy any of them, +40 each. The rest stay in your hand.", "Elle a pioché ceux-ci : détruisez-en autant que vous voulez, +40 chacun. Les autres restent dans votre main.")}</span>
+          <div className="task-row">{row(options, 3)}<button className="btn primary small" onClick={() => go(pick)}>{pick.length ? t(`Destroy ${pick.length} (+${40 * pick.length})`, `En détruire ${pick.length} (+${40 * pick.length})`) : t("Keep them all", "Tous les garder")}</button></div>
+        </div>
+      );
+    }
+    case "bowl": {
+      const options = handNow.filter((c) => !bowlPicks.has(c.uid));
+      const same = pick.length === 2 && catalog.get(options.find((c) => c.uid === pick[0])!.card)?.set === catalog.get(options.find((c) => c.uid === pick[1])!.card)?.set;
+      return (
+        <div className="task">
+          <b>{card}</b> <span className="quiet small">{t("You can destroy up to 2 artefacts from your hand: +30 each, and ×2 if both are from the same Set.", "Vous pouvez détruire jusqu'à 2 artéfacts de votre main : +30 chacun, et ×2 s'ils sont de la même collection.")}</span>
+          <div className="task-row">{row(options, 2)}<button className="btn primary small" onClick={() => go(pick)}>{pick.length ? t(`Destroy ${pick.length}${same ? " (same Set: ×2)" : ""}`, `En détruire ${pick.length}${same ? " (même collection : ×2)" : ""}`) : t("Don't use it", "Ne pas l'utiliser")}</button></div>
+        </div>
+      );
+    }
+    case "beads": {
+      const options = handNow.filter((c) => !bowlPicks.has(c.uid));
+      const chosen = options.find((c) => c.uid === pick[0]);
+      return (
+        <div className="task">
+          <b>{card}</b> <span className="quiet small">{t("Choose an artefact from your hand to shuffle back into the deck; the artefact the Beads are attached to gains its base value.", "Choisissez un artéfact de votre main à remettre dans la pioche ; l'artéfact auquel le Chapelet est attaché gagne sa valeur de base.")}</span>
+          <div className="task-row">{row(options, 1)}<button className="btn primary small" disabled={!chosen} onClick={() => go(pick[0])}>{chosen ? t(`Shuffle it back (+${base(chosen.card)})`, `Le remettre (+${base(chosen.card)})`) : t("Shuffle it back", "Le remettre")}</button></div>
+        </div>
+      );
+    }
+    case "yinyang":
+      return (
+        <div className="task">
+          <b>{card}</b> <span className="quiet small">{t("You can choose 2 artefacts you are selling: their base values are swapped.", "Vous pouvez choisir 2 artéfacts que vous vendez : leurs valeurs de base sont échangées.")}</span>
+          <div className="task-row">{row(onSale, 2)}<button className="btn primary small" disabled={pick.length === 1} onClick={() => go(pick.length === 2 ? pick : null)}>{pick.length === 2 ? t("Swap them", "Les échanger") : t("Don't swap", "Ne rien échanger")}</button></div>
+        </div>
+      );
+    case "pearls":
+      return (
+        <div className="task">
+          <b>{card}</b> <span className="quiet small">{t("Choose the artefact that gets +10 (+10 again if it's Egyptian). It can be the Pearls.", "Choisissez l'artéfact qui gagne +10 (+10 encore s'il est égyptien). Ce peut être les Perles.")}</span>
+          <div className="task-row">{row(onSale, 1)}<button className="btn primary small" disabled={pick.length !== 1} onClick={() => go(pick[0])}>{t("Give it +10", "Lui donner +10")}</button></div>
+        </div>
+      );
+  }
 }
 
 // ---------------- trading ----------------
@@ -281,22 +375,20 @@ function SaleBuilder({ view, lang, sale }: { view: PlayerView; lang: Lang; sale:
   const locked = m.locked;
   const [menu, setMenu] = useState<string | null>(null);
   const hand: CardInst[] = [...m.reserve, ...m.display];
-  const free = hand.filter((c) => !sale.selected.has(c.uid) && !sale.setAside.has(c.uid));
-  const lastTurn = view.turn >= view.lastTurn || walkSale(sale.sale).some((w) => effectiveCard(w.node, sale.sale, catalog).id === "eclipse_stone");
-  const secretOnes = walkSale(sale.sale).filter((w) => SECRET_CHOICE.has(effectiveCard(w.node, sale.sale, catalog).id));
+  const free = hand.filter((c) => !sale.selected.has(c.uid));
   const groups = [...new Set(sale.sale.map((n) => effectiveCard(n, sale.sale, catalog).set))];
   const confirmed = view.players.filter((p) => p.seat !== view.me && p.locked).map((p) => p.name);
   const waiting = view.players.filter((p) => p.seat !== view.me && !p.locked).map((p) => p.name);
 
-  const Lot = ({ node, depth = 0 }: { node: SaleNode; depth?: number }) => {
+  const Lot = ({ node, depth = 0, inWagon = false }: { node: SaleNode; depth?: number; inWagon?: boolean }) => {
     const card = effectiveCard(node, sale.sale, catalog);
     const printed = catalog.get(node.card)!;
     const room = containerSize(card) - (node.stored?.length ?? 0);
     const storable = free.filter((c) => containerSize(catalog.get(c.card)!) === 0); // a container can't store a container
-    const attachable = (node.attached?.length ?? 0) > 0 ? [] : free.filter((c) => canAttachTo(catalog.get(c.card)!, card)); // 1 attachment at most
+    // 1 attachment at most; an artefact in an Imperial War Wagon is Feudal Japan too
+    const attachable = (node.attached?.length ?? 0) > 0 ? [] : free.filter((c) => canAttachTo(catalog.get(c.card)!, card, inWagon ? ["Feudal Japan"] : []));
     const isForgery = printed.id === "convincing_forgery";
     const isOpen = menu === node.uid;
-    const copyTargets = walkSale(sale.sale).filter((w) => w.node.uid !== node.uid && w.node.card !== "convincing_forgery");
     const pick = (label: string, list: CardInst[], f: (c: CardInst) => void) =>
       list.length > 0 && (
         <div className="menu-group">
@@ -311,12 +403,6 @@ function SaleBuilder({ view, lang, sale }: { view: PlayerView; lang: Lang; sale:
             onClick={locked ? undefined : () => setMenu(isOpen ? null : node.uid)} />
           {isOpen && !locked && (
             <div className="menu" onMouseLeave={() => setMenu(null)}>
-              {isForgery && copyTargets.length > 0 && (
-                <div className="menu-group">
-                  <span>{t("Copies", "Copie")}</span>
-                  {copyTargets.map((w) => <button key={w.node.uid} onClick={() => { sale.update(node.uid, (n) => ({ ...n, copies: w.node.uid })); setMenu(null); }}>{cardNameOf(w.node.card, lang)}</button>)}
-                </div>
-              )}
               {room > 0 && pick(t(`Store inside (${room} free)`, `Stocker dedans (${room} place${room > 1 ? "s" : ""})`), storable, (c) => sale.update(node.uid, (n) => ({ ...n, stored: [...(n.stored ?? []), { uid: c.uid, card: c.card }] })))}
               {pick(t("Attach", "Attacher"), attachable, (c) => sale.update(node.uid, (n) => ({ ...n, attached: [...(n.attached ?? []), { uid: c.uid, card: c.card }] })))}
               <button className="take-back" onClick={() => { sale.remove(node.uid); setMenu(null); }}>{t("Take it out of the sale", "Le retirer de la vente")}</button>
@@ -324,37 +410,18 @@ function SaleBuilder({ view, lang, sale }: { view: PlayerView; lang: Lang; sale:
           )}
         </div>
         {(node.attached?.length ?? 0) > 0 && <div className="tucked"><span>{t("attached", "attaché")}</span>{node.attached!.map((n) => <Lot key={n.uid} node={n} depth={depth + 1} />)}</div>}
-        {(node.stored?.length ?? 0) > 0 && <div className="tucked"><span>{t("inside", "dedans")}</span>{node.stored!.map((n) => <Lot key={n.uid} node={n} depth={depth + 1} />)}</div>}
+        {(node.stored?.length ?? 0) > 0 && <div className="tucked"><span>{t("inside", "dedans")}</span>{node.stored!.map((n) => <Lot key={n.uid} node={n} depth={depth + 1} inWagon={card.id === "imperial_war_wagon"} />)}</div>}
       </div>
     );
   };
 
   return (
     <div className="panel-body sell">
-      <h3>{locked ? t("Sale confirmed", "Vente confirmée") : t("Choose your sale", "Choisissez votre vente")}{groups.length > 0 && <span className="panel-sub"> · {groups.map((g) => setLabel(g, lang)).join(" + ")}</span>}</h3>
+      <h3>{locked ? t("Sale confirmed", "Vente confirmée") : t("Step 1 · Choose your sale", "Étape 1 · Choisissez votre vente")}{groups.length > 0 && <span className="panel-sub"> · {groups.map((g) => setLabel(g, lang)).join(" + ")}</span>}</h3>
       {sale.sale.length === 0
         ? <p className="panel-text">{t("Click cards in your reserve or display to add them. Nobody sees your choice until everyone has confirmed. At most 2 Sets.", "Cliquez sur des cartes de votre réserve ou de votre vitrine pour les ajouter. Personne ne voit votre choix avant que tout le monde ait confirmé. 2 collections au maximum.")}</p>
         : <div className="lots">{sale.sale.map((n) => <Lot key={n.uid} node={n} />)}</div>}
-      {!locked && sale.sale.length > 0 && !secretOnes.length && <p className="panel-text small">{t("Click a card in your sale to store or attach cards, or take it out.", "Cliquez sur une carte de votre vente pour y stocker ou y attacher des cartes, ou la retirer.")}</p>}
-      {secretOnes.length > 0 && (
-        <fieldset className="choices secret" disabled={locked}>
-          <legend>{t("Before unveiling · only you see this", "Avant le dévoilement · vous seul le voyez")}</legend>
-          {secretOnes.map(({ node }) => {
-            const card = effectiveCard(node, sale.sale, catalog);
-            const taken = new Set([...sale.setAside].filter((u) => ![sale.secret[node.uid]].flat().includes(u)));
-            return (
-              <div key={node.uid} className="choice"><b>{cardNameOf(card.id, lang)}</b>{" "}
-                {card.id === "torch_of_the_last_day" && !lastTurn
-                  ? <span className="quiet">{t("only on the last turn", "seulement au dernier tour")}</span>
-                  : <ChoiceControls lang={lang} cardId={card.id} uid={node.uid} choice={sale.secret[node.uid]} setChoice={(v) => sale.setSecret(node.uid, v)}
-                      items={walkSale(sale.sale).map((w) => ({ uid: w.node.uid, label: cardNameOf(effectiveCard(w.node, sale.sale, catalog).id, lang) }))}
-                      kept={hand.filter((c) => !sale.selected.has(c.uid) && !taken.has(c.uid)).map((c) => ({ uid: c.uid, label: cardNameOf(c.card, lang) }))} sets={[]} others={[]} />}
-              </div>
-            );
-          })}
-          {sale.setAside.size > 0 && <p className="panel-text small">{t("Set-aside artefacts leave your hand now and are destroyed during the sale.", "Les artéfacts mis de côté quittent votre main dès maintenant et sont détruits pendant la vente.")}</p>}
-        </fieldset>
-      )}
+      {!locked && sale.sale.length > 0 && <p className="panel-text small">{t("Click a card in your sale to store or attach cards, or take it out. Priority actions (Priority +X) are chosen in Step 2, once every sale is flipped.", "Cliquez sur une carte de votre vente pour y stocker ou y attacher des cartes, ou la retirer. Les actions prioritaires (Priorité +X) se choisissent à l'étape 2, une fois toutes les ventes retournées.")}</p>}
       {sale.problems.length > 0 && <p className="problem">{sale.problems[0]}</p>}
       <p className="panel-text small">{t(`Confirmed: ${confirmed.join(", ") || "nobody yet"} · waiting for ${waiting.join(", ") || "nobody"}. All sales turn over together.`, `Confirmé : ${confirmed.join(", ") || "personne pour l'instant"} · en attente de ${waiting.join(", ") || "personne"}. Toutes les ventes sont révélées ensemble.`)}</p>
     </div>
@@ -376,7 +443,7 @@ function Leaderboard({ view, setOverlay }: { view: PlayerView; setOverlay: (o: O
     || hasUnveilChoices(view.players.map((p) => ({ sale: view.sales?.[p.seat] ?? [] })), mySale, mine.units, new Set(res.players.flatMap((x) => x.destroyed.filter((d) => d.from === "sale").map((d) => d.uid)))));
   return (
     <div className="panel-body">
-      <h3>{t(`Results · turn ${view.turn}`, `Résultats · tour ${view.turn}`)}</h3>
+      <h3>{t(`Steps 3 and 4 · the sale · turn ${view.turn}`, `Étapes 3 et 4 · la vente · tour ${view.turn}`)}</h3>
       <div className="board-rows">
         {rows.map((r, i) => (
           <button key={r.p.seat} className={`board-row ${r.p.seat === view.me ? "me" : ""}`} onClick={() => setOverlay({ kind: "details", seat: r.p.seat })}>

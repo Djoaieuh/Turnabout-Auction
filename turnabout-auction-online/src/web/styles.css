@@ -84,3 +84,9 @@ td:last-child, th:last-child { text-align: right; }
 .lang-switch button { padding: 4px 9px; border: 0; border-radius: 0; background: var(--card); color: var(--muted); font-weight: 600; cursor: pointer; }
 .lang-switch button + button { border-left: 1px solid var(--line); }
 .lang-switch button.on { background: var(--accent); color: #fff; }
+
+/* Priority keyword ribbon (0.4) */
+.pri-ribbon { display: inline-block; margin: 2px 0 4px; padding: 1px 7px; color: #fff; font-size: 12px; font-weight: 700; border-radius: 2px; }
+.pri-ribbon.up { background: #2f6b4f; }
+.pri-ribbon.down { background: #6b3a5a; }
+.pri-arrows { letter-spacing: -1px; font-size: 0.8em; }

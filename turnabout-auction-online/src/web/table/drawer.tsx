@@ -101,7 +101,7 @@ export function Tools({ view, send, lang }: { view: PlayerView; send: Send; lang
         onClick={() => { send({ type: "manual", tool, reason }); setReason(""); setUid(""); }}>
         {t(...TOOLS.find((x) => x.k === k)!.label)}
       </button>
-      {view.me === view.host && ["draw", "trade", "sell", "results"].includes(view.phase) && <ForceReady send={send} />}
+      {view.me === view.host && ["draw", "trade", "sell", "actions", "results"].includes(view.phase) && <ForceReady send={send} />}
     </section>
   );
 }

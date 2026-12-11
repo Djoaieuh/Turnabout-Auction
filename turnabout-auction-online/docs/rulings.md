@@ -108,3 +108,31 @@ All 11 sample sales in `docs/sample-sales.md` were checked and confirmed by Joe 
 - **Commander's War Fan:** with 7 or more artefacts sold (the Fan included), the Fan gains nothing for itself and your other artefacts gain 10 each instead.
 - **Temple Bell:** half the highest base value in your hand, rounded down.
 - **Golden Scarab** ×2, **Rearguard Banner** +20, **Scales of Themis** +30 and +30 more.
+
+## Version 0.4 (from Online Game Notes.md and Changelog.md, 2026-12-11)
+
+0.4 replaces the Sell phase order above. The Sell phase now has 4 steps:
+
+1. **Choose:** everyone chooses their sale in secret (no more choices made before unveiling, no set-aside cards).
+2. **Actions:** the sales are flipped, then every *Priority +X* effect happens, highest first: all +3, then all +2, then all +1. Effects with the same priority happen at the same time; a player chooses the order of their own. The table asks each player for their answers one priority at a time.
+3. **The sale:** sell values are worked out as before (base value changes, sell value changes, final sell value changes).
+4. **After the sale:** *Priority −X* effects, highest first (−1, then −2).
+
+Readings taken where the notes left a choice (tell me if any is wrong):
+
+- **Step 4 isn't asked.** It runs by itself, in priority order. None of a player's own same-priority after-sale effects can change another's result, so asking the order would change nothing.
+- **Pot of Moderation** counts every Set in the sale, stored and attached cards' Sets included (Joe, 11 Dec).
+- **Sacrificial Bowl:** 0, 1 or 2 cards from the hand (Joe, 11 Dec). Its picks can't also be used by another Step 2 action of yours.
+- **Torch of the Last Day** draws its 3 when Priority +2 starts, straight onto your display (Joe, 11 Dec). You then choose which of those 3 to destroy.
+- **Sacred Prayer Beads:** the chosen card is shuffled into the deck straight away.
+- **Eye of Ra (Priority +3):** each player picks one of their sold artefacts per Eye. If another Eye already took a player's last artefact, that Eye has nothing left to take from them.
+- **Cleopatra's Pearls** (Priority +1) can only pick an artefact still on sale (not one an Eye destroyed).
+- **Obsidian Skull** destroys your hand after the sale (Step 4), so the cards it destroys no longer count for the Devouring Idol or the Heart of Obsidian in the same sale.
+- **Spear of Mercy:** "least gold" includes after-sale gold from earlier priorities (the Emperor's Sealed Urn at −1 before the Spear).
+- **Explorer's Golden Compass:** used right after a trade in which you received an artefact. You pick one of those artefacts; its Set is searched for in the deck, and you choose which artefact of that Set to draw (the deck is then shuffled). If the deck has none, it's just shuffled.
+- **Captain Kidd's Lost Treasure:** the game counts every Lost Treasure destroyed with its ability, all players together, for the +40 each.
+- **Imperial War Wagon:** an artefact stored inside it counts as Feudal Japan too (also for Attachments).
+- **Captain's Trophy Chest** can only be sold with artefacts from 3 different Eras inside (Pirate doesn't count); the table refuses the sale otherwise.
+- **Golden Buddha:** "drawn this turn" means drawn by its owner this turn (any draw: the draw phase, an ability, the Torch).
+
+Renamed cards in saved games carry over (Company Ledger → Captain's Ledger, Rearguard Banner → Warlord's Golden Helmet, Emperor's Katana Stand → Imperial War Wagon, Commander's War Fan → Samurai Clan Banner). Removed cards are taken out of saved games.

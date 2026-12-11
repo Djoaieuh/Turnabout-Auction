@@ -218,7 +218,7 @@ export function SaleDetails({ view, send, lang, seat, close }: { view: PlayerVie
         <div className="detail-extra">
           {pr.cappedFrom && <div>{t(`${nameOfCard("serpents_eye", "en")} cap: ${pr.cappedFrom} → ${pr.saleTotal}`, `Plafond de l'${nameOfCard("serpents_eye", "fr")} : ${pr.cappedFrom} → ${pr.saleTotal}`)}</div>}
           {pr.gold.map((g, i) => <div key={i}>{g.afterSale ? t("After the sale: ", "Après la vente : ") : ""}{g.source}{t(":", " :")} {g.amount >= 0 ? "+" : ""}{g.amount} {t("gold", "or")}</div>)}
-          {pr.destroyed.filter((d) => d.from !== "sale").map((d) => <div key={d.uid}>{d.from === "setAside" ? t("Set aside before unveiling and destroyed:", "Mis de côté avant le dévoilement et détruit :") : t("Destroyed from hand:", "Détruit dans la main :")} {d.name} ({d.by})</div>)}
+          {pr.destroyed.filter((d) => d.from !== "sale").map((d) => <div key={d.uid}>{d.from === "afterSale" ? t("After the sale, destroyed from hand:", "Après la vente, détruit dans la main :") : t("Destroyed from hand:", "Détruit dans la main :")} {d.name} ({d.by})</div>)}
           {pr.nextTurn.map((x, i) => <div key={i}>{t("Next turn:", "Au prochain tour :")} {x.effect} ({x.source})</div>)}
         </div>
       )}
@@ -262,7 +262,7 @@ function MyChoices({ view, send, lang }: { view: PlayerView; send: Send; lang: L
           </div>
         );
       })}
-      <UnveilChoices sales={sales} mine={mySale} myUnits={myUnits} gone={gone} choices={choices} setChoice={(k, v) => setChoices((c) => ({ ...c, [k]: v }))} lang={lang} />
+      <UnveilChoices withEye={false} sales={sales} mine={mySale} myUnits={myUnits} gone={gone} choices={choices} setChoice={(k, v) => setChoices((c) => ({ ...c, [k]: v }))} lang={lang} />
       {myRes?.manual.map((mm) => (
         <div key={mm.uid} className="choice"><b>{mm.card}</b> <span className="quiet">{mm.status === "outdated" ? t("changed since the app was updated", "modifiée depuis la dernière mise à jour de l'app") : t("not automated", "pas automatisée")}{t(": enter its effect", " : saisissez son effet")}</span>
           {(["flat", "mult", "gold"] as const).map((k) => (

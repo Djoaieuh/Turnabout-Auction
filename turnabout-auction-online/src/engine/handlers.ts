@@ -1,24 +1,22 @@
-// One handler per card, written against the exact 0.2 text (see written-for.ts).
+// One handler per card, written against the exact 0.4 text (see written-for.ts).
 // Rulings: docs/rulings.md.
 import {
-  alive, allUnits, choice, handNow, count, countSet, destroyHeld, destroyItem, flat, isLastTurn, maxKeptBase, mult, serpents, state,
+  alive, allUnits, choice, handNow, count, countSet, destroyHeld, destroyItem, erasOf, flat, fromEra, isLastTurn, mult, serpents, state,
   unitsOf, weight, type Ctx, type Held, type Item, type Player, type Unit,
 } from "./context.js";
 import { writtenFor } from "./written-for.js";
 import { cardLabel, L, setLabel } from "../i18n.js";
-import type { NextDrawEffect } from "./types.js";
+import type { NextDrawEffect, StepAction } from "./types.js";
 
 export interface Handler {
   hash: string;
   /** Turns off other artefacts' effects (Hollow Statue, Mask of Silence). */
   effects?(i: Item, ctx: Ctx, setActive: (i: Item, on: boolean) => void): void;
-  /** Before unveiling: how many artefacts from the hand this card can set aside, face down, to be destroyed during the sale (Dagger, Torch). */
-  setAside?(i: Item, ctx: Ctx): number;
-  /** Before unveiling, after the sale is set aside: base value swaps chosen with the sale (Yin-Yang Medallion). */
-  beforeUnveil?(i: Item, ctx: Ctx): void;
-  /** On unveiling. `unveilFirst` effects (Eye of Ra) happen before every other one, for all players. */
-  unveilFirst?: boolean;
-  unveil?(i: Item, ctx: Ctx): void;
+  /** Step 2 (Priority +X keyword): the question it asks, whether it acts at all this turn (default yes), and the action.
+   * Its sell value is still worked out in Step 3. */
+  kind?: StepAction["kind"];
+  acts?(i: Item, ctx: Ctx): boolean;
+  act?(i: Item, ctx: Ctx): void;
   baseOrder?: number;
   base?(i: Item, ctx: Ctx): void;
   /** Sets i.conds: one entry per "If" on the card. */
@@ -28,20 +26,18 @@ export interface Handler {
   react?(i: Item, ctx: Ctx): void;
   mult?(i: Item, ctx: Ctx): void;
   gold?(i: Item, ctx: Ctx): void;
-  /** After the sale, once every player has been paid (Spear of Mercy). */
-  afterSale?(i: Item, ctx: Ctx): void;
-  /** After the sale, for cards still in your hand (Emperor's Sealed Urn). */
-  kept?(h: Held, p: Player, ctx: Ctx): void;
+  /** Step 4 (Priority −X keyword), once every player has been paid; `level` is the card's priority (Spear of Mercy, Obsidian Skull). */
+  after?(i: Item, ctx: Ctx, level: number): void;
+  /** Step 4, for a card still in your hand (Emperor's Sealed Urn). */
+  kept?(h: Held, p: Player, ctx: Ctx, level: number): void;
   nextTurn?(i: Item, ctx: Ctx): void;
 }
-
-/** Cards whose choices are made before unveiling, secretly with the sale (a Forgery's copy is on the sale itself). */
-export const BEFORE_UNVEILING = new Set(["obsidian_dagger", "torch_of_the_last_day", "yin_yang_medallion"]);
 
 const mine = (i: Item) => alive(i.owner);
 const others = (i: Item) => mine(i).filter((x) => x !== i);
 const otherPlayers = (i: Item, ctx: Ctx) => ctx.players.filter((p) => p !== i.owner);
-const egyptian = (x: Item) => x.card.era === "Egyptian";
+const egyptian = (x: Item) => fromEra(x, "Egyptian");
+const japanese = (x: Item) => fromEra(x, "Feudal Japan");
 const note = (i: Item, effect: string, draw?: NextDrawEffect[]) => i.owner.result.nextTurn.push({ source: cardLabel(i.card), effect, ...(draw ? { draw } : {}) });
 /** "A and B" / "A et B" */
 const and = (xs: string[]) => xs.join(L(" and ", " et "));
@@ -85,12 +81,14 @@ const h: Record<string, Partial<Handler>> = {
       }
     },
   },
+  // Priority +1: the artefact is chosen in Step 2; it gains in Step 3.
   cleopatras_pearls: {
-    flat(i) {
+    kind: "pearls",
+    act(i) {
       const uid = choice<string>(i, undefined, i.uid, L("Choose the artefact that gets +10 (it can be the Pearls).", "Choisissez l'artéfact qui gagne +10 (ce peut être les Perles)."));
-      const t = mine(i).find((x) => x.uid === uid) ?? i;
-      gainAgainIfEgyptian(t, 10, 10, i);
+      i.did.target = (mine(i).find((x) => x.uid === uid) ?? i).uid;
     },
+    flat(i) { gainAgainIfEgyptian(mine(i).find((x) => x.uid === i.did.target) ?? i, 10, 10, i); },
   },
   mummys_sarcophagus: { nextTurn(i) { note(i, L(`${i.owner.id} cannot draw artefacts.`, `${i.owner.id} ne peut pas piocher d'artéfacts.`), [{ player: i.owner.id, none: true }]); } },
   mummys_collar: {
@@ -118,22 +116,21 @@ const h: Record<string, Partial<Handler>> = {
     },
   },
   golden_scarab: { mult(i) { mult(i, 2, i); } },
-  // In each player's sale, the artefact with the lowest base value (after base value changes) is doubled, tripled if Egyptian.
-  // Royal Doubloons count as 4 artefacts of a quarter of its base value. On a tie, that sale's owner chooses.
+  // In each player's sale, the *other* artefact (never the Lens itself) with the lowest base value (after base value changes)
+  // is doubled, tripled if Egyptian. Royal Doubloons count as 4 artefacts of a quarter of its base value. On a tie, that sale's owner chooses.
   lens_of_ra: {
-    conditions(i, ctx) { i.conds = ctx.players.filter((p) => unitsOf(p).length).map((p) => egyptian(lensTarget(i, p).item)); },
+    conditions(i, ctx) { i.conds = ctx.players.map((p) => lensTarget(i, p)).filter((u): u is Unit => !!u).map((u) => egyptian(u.item)); },
     mult(i, ctx) {
       for (const p of ctx.players) {
-        if (!unitsOf(p).length) continue;
         const u = lensTarget(i, p);
-        mult(u, egyptian(u.item) ? 3 : 2, i);
+        if (u) mult(u, egyptian(u.item) ? 3 : 2, i);
       }
     },
   },
-  // On unveiling, before any other effect: every player destroys one of their sold artefacts (no longer sold) for 2× its base value.
+  // Priority +3: every player destroys one of their sold artefacts (no longer sold) for 2× its base value.
   eye_of_ra: {
-    unveilFirst: true,
-    unveil(i, ctx) {
+    kind: "eye",
+    act(i, ctx) {
       for (const p of ctx.players) {
         const options = alive(p);
         if (!options.length) continue;
@@ -148,43 +145,31 @@ const h: Record<string, Partial<Handler>> = {
   },
 
   // ---------------- Pirate ----------------
-  // Every other Map Piece you've sold this game, the ones in this sale included.
-  captain_kidds_map_piece: {
-    flat(i) {
-      const here = mine(i).filter((x) => x.card.id === "captain_kidds_map_piece").length;
-      flat(i, 40 * ((i.owner.input.mapPartsSoldBefore ?? 0) + here - 1), i);
-    },
-  },
-  sealed_treasure_chest: {}, // trading phase only
-  forged_royal_seal: { flat(i) { for (const x of others(i)) for (const u of x.units) if (u.base <= 40) flat(u, 40, i); } },
+  forged_royal_seal: { flat(i) { for (const x of others(i)) for (const u of x.units) if (u.base <= 40) flat(u, 30, i); } },
   // "gain 20 more" is a second, separate gain (Joe, 3 Dec)
-  smugglers_secret_map: { flat(i) { for (const x of others(i)) { flat(x, 10, i); if (x.card.era !== "Pirate") flat(x, 20, i); } } },
+  smugglers_secret_map: { flat(i) { for (const x of others(i)) { flat(x, 10, i); if (!fromEra(x, "Pirate")) flat(x, 20, i); } } },
   bottomless_rum_barrel: {
     conditions(i) { i.conds = [count(i.owner) >= 7]; },
     flat(i) { if (count(i.owner) >= 7) for (const x of mine(i)) flat(x, 20, i); },
   },
   hollow_statue: { effects(i, _c, set) { for (const s of i.stored) set(s, false); } },
   royal_doubloons: {}, // handled by the engine: 4 units of a quarter of its base value
-  company_ledger: { flat(i) { flat(i, 50 * new Set(i.owner.input.tradedWith ?? []).size, i); } },
-  royal_seal: {
-    conditions(i) { i.conds = mine(i).map((x) => weight(x) === 1 && countSet(i.owner, x.card.set) === 1); },
-    mult(i) { for (const x of mine(i)) if (weight(x) === 1 && countSet(i.owner, x.card.set) === 1) mult(x, 2, i); },
+  // +40 for every other Lost Treasure destroyed with this ability since the start of the game, by anyone (a sold one never was).
+  captain_kidds_lost_treasure: { flat(i, ctx) { flat(i, 40 * ctx.lostTreasures, i); } }, // the ability itself is in the trading phase
+  captains_ledger: { flat(i) { flat(i, 50 * new Set(i.owner.input.tradedWith ?? []).size, i); } },
+  // Container: 3. Only sold with artefacts from 3 different Eras inside, Pirate not counted (checked when the sale is chosen).
+  captains_trophy_chest: { conditions(i) { i.conds = [trophyEras(i).size >= 3]; } },
+  explorers_golden_compass: {}, // after a trade, in the trading phase
+  // One gain per other artefact: 20, or 40 if it isn't from the Pirate Era (Royal Doubloons is 4 artefacts).
+  golden_ships_wheel: {
+    flat(i) { for (const x of others(i)) for (let k = 0; k < weight(x); k++) flat(i, fromEra(x, "Pirate") ? 20 : 40, i); },
   },
-  golden_chest: { flat(i) { for (const s of i.stored) flat(s, 40, i); } },
-  exotic_vase: {
-    conditions(i) { i.conds = [!!state(i).obtainedByTrade]; },
-    flat(i) { if (state(i).obtainedByTrade) flat(i, 70, i); },
-  },
-  merchants_globe: {
-    conditions(i) { i.conds = [setsSold(i.owner).length >= 3]; },
-    mult(i) {
-      const sets = setsSold(i.owner);
-      if (sets.length < 3) return;
-      const picks = choice<Record<string, string>>(i, undefined, {}, L("Choose one artefact from each Set to double.", "Choisissez un artéfact de chaque collection à doubler."));
-      for (const set of sets) {
-        const inSet = mine(i).filter((x) => x.card.set === set);
-        const t = inSet.find((x) => x.uid === picks[set]) ?? inSet[0];
-        mult(t, 2, i);
+  // For each Era other than Pirate in the sale: +50 to itself (one gain per Era) and +20 to your artefacts from that Era.
+  seven_seas_globe: {
+    flat(i) {
+      for (const era of saleEras(i.owner)) {
+        flat(i, 50, i);
+        for (const x of mine(i)) if (fromEra(x, era)) flat(x, 20, i);
       }
     },
   },
@@ -262,13 +247,13 @@ const h: Record<string, Partial<Handler>> = {
   spymasters_mirror: { conditions: conds(false) }, // trading phase only; a sold Mirror isn't in your reserve
   shadow_double: {},
   shadow_purse: { conditions: conds(false) }, // trading phase only
-  // Tripled. After the sale: the player with the least gold once everyone has been paid gains that much.
+  // Tripled. Priority −2, after the sale: the player with the least gold gains that much.
   spear_of_mercy: {
     mult(i) { mult(i, 3, i); },
-    afterSale(i, ctx) {
+    after(i, ctx, level) {
       const value = i.owner.result.units.filter((u) => u.uid === i.uid).reduce((s, u) => s + u.value, 0);
-      // gold once everyone has been paid, before any After the sale effect (Joe, 3 Dec)
-      const goldNow = (p: Player) => p.gold + p.result.saleTotal + p.result.gold.filter((g) => !g.afterSale).reduce((s, g) => s + g.amount, 0);
+      // gold once everyone has been paid and every earlier After the sale effect is done (the Urn, −1), not the same-moment ones
+      const goldNow = (p: Player) => p.gold + p.result.saleTotal + p.result.gold.filter((g) => !g.afterSale || (g.priority ?? 0) > level).reduce((s, g) => s + g.amount, 0);
       const least = Math.min(...ctx.players.map(goldNow));
       const tied = ctx.players.filter((p) => goldNow(p) === least);
       let who = tied.includes(i.owner) ? i.owner : tied[0];
@@ -276,49 +261,56 @@ const h: Record<string, Partial<Handler>> = {
         const id = choice<string>(i, undefined, who.id, L(`${cardLabel(i.card)}: ${and(tied.map((p) => p.id))} are tied for least gold. Choose who gains it.`, `${cardLabel(i.card)} : ${and(tied.map((p) => p.id))} sont à égalité avec le moins d'or. Choisissez qui le gagne.`));
         who = tied.find((p) => p.id === id) ?? who;
       }
-      if (value) who.result.gold.push({ source: `${cardLabel(i.card)} (${i.owner.id})`, amount: value, afterSale: true });
+      if (value) who.result.gold.push({ source: `${cardLabel(i.card)} (${i.owner.id})`, amount: value, afterSale: true, priority: level });
     },
   },
-  rearguard_banner: {
-    conditions(i) { i.conds = [setsSold(i.owner).length > 1]; },
+  // More than half of what you sell (Royal Doubloons is 4) from Feudal Japan: all +20, and the others +20 more.
+  warlords_golden_helmet: {
+    conditions(i) { i.conds = [2 * japaneseCount(i.owner) > count(i.owner)]; },
     flat(i) {
-      const sets = setsSold(i.owner);
-      if (sets.length < 2) return;
-      const sizes = sets.map((s) => ({ s, n: countSet(i.owner, s) }));
-      const top = Math.max(...sizes.map((x) => x.n));
-      const tied = sizes.filter((x) => x.n === top).map((x) => x.s);
-      const most = tied.length > 1 ? choice<string>(i, undefined, tied[0], L(`${cardLabel(i.card)}: ${and(tied)} are tied. Choose the Set you're selling the most of.`, `${cardLabel(i.card)} : ${and(tied.map((t) => setLabel(t)))} sont à égalité. Choisissez la collection dont vous vendez le plus.`)) : tied[0];
-      for (const x of mine(i)) if (x.card.set !== most) flat(x, 20, i);
+      if (!i.conds[0]) return;
+      for (const x of mine(i)) { flat(x, 20, i); if (!japanese(x)) flat(x, 20, i); }
     },
   },
-  emperors_katana_stand: {
-    conditions(i) { i.conds = [katanaEra(i) !== null]; },
-    flat(i) {
-      const era = katanaEra(i);
-      if (era) for (const x of mine(i)) if (x.card.era === era) flat(x, 20, i);
-    },
+  imperial_war_wagon: {}, // Container: 2. Its stored artefacts also count as Feudal Japan: erasOf() in context.ts
+  // +30 for each other Feudal Japan artefact sold (one gain each).
+  samurai_clan_banner: { flat(i) { for (const x of others(i)) if (japanese(x)) for (let k = 0; k < weight(x); k++) flat(i, 30, i); } },
+  // Attachment: Any. +20 to what it's attached to; ×2 too if that's the only artefact from its Set in the sale.
+  samurai_family_crest: {
+    conditions(i) { i.conds = [!!i.attachedTo && countSet(i.owner, i.attachedTo.card.set) === 1]; },
+    flat(i) { if (i.attachedTo) flat(i.attachedTo, 20, i); },
+    mult(i) { if (i.conds[0]) mult(i.attachedTo!, 2, i); },
   },
-  commanders_war_fan: {
-    conditions(i) { i.conds = [count(i.owner) >= 7]; },
-    flat(i) {
-      const n = count(i.owner) - 1;
-      if (count(i.owner) >= 7) {
-        for (const x of others(i)) flat(x, 10, i);
-      } else flat(i, 30 * n, i);
-    },
+  golden_lotus: {
+    conditions(i) { i.conds = [mine(i).every(japanese)]; },
+    mult(i) { if (i.conds[0]) mult(i, 2, i); },
   },
-  golden_daruma: {
-    flat(i) {
-      const unmet = mine(i).filter((x) => x.active && x.automated && x.conds.some((c) => !c)).length;
-      for (const x of mine(i)) flat(x, 20 * unmet, i);
-    },
+  // ×0 when sold on the turn its seller drew it (received by trade doesn't count).
+  golden_buddha: {
+    conditions(i) { i.conds = [!!state(i).drawnThisTurn]; },
+    mult(i) { if (i.conds[0]) mult(i, 0, i); },
   },
-  golden_buddha: { flat(i) { flat(i, -50 * (count(i.owner) - 1), i); } },
-  sacred_prayer_beads: { flat(i) { if (i.attachedTo) flat(i.attachedTo, maxKeptBase(i.owner), i); } },
-  pot_of_moderation: { flat(i) { flat(i, -30 * (i.owner.input.trades ?? 0), i); } },
-  // Before unveiling: 2 artefacts you are selling swap base values, before the Eye of Ra reads them (Joe, 3 Dec).
+  // Priority +1, Attachment: Feudal Japan. An artefact from the hand goes back into the deck (it isn't destroyed);
+  // the artefact it's attached to gains that artefact's base value.
+  sacred_prayer_beads: {
+    kind: "beads",
+    acts(i) { return handNow(i.owner).length > 0 || i.owner.input.choices?.[i.uid] !== undefined; },
+    act(i, ctx) {
+      const pick = choice<{ uid?: string; card?: string } | string | null>(i, undefined, null, L("Choose an artefact from your hand to shuffle back into the deck.", "Choisissez un artéfact de votre main à remettre dans la pioche."));
+      if (!pick) return;
+      const uid = typeof pick === "string" ? pick : pick.uid;
+      const k = i.owner.kept.findIndex((h) => h.uid === uid && !h.destroyed);
+      const card = k >= 0 ? i.owner.kept.splice(k, 1)[0].card : typeof pick === "object" && pick.card ? ctx.catalog.get(pick.card) : undefined;
+      i.did.shuffledBase = card?.baseValue ?? 0;
+    },
+    flat(i) { if (i.attachedTo && i.did.shuffledBase) flat(i.attachedTo, i.did.shuffledBase, i); },
+  },
+  // −70 for every Set in the sale, stored and attached artefacts' Sets included (Joe, 11 Dec).
+  pot_of_moderation: { flat(i) { flat(i, -70 * setsSold(i.owner).length, i); } },
+  // Priority +1: you can choose 2 artefacts you are selling; their base values are swapped (after the Eye of Ra, +3).
   yin_yang_medallion: {
-    beforeUnveil(i) {
+    kind: "yinyang",
+    act(i) {
       const pick = choice<[string, string] | null>(i, undefined, null, "");
       if (!pick) return;
       const [a, b] = pick.map((uid) => mine(i).find((x) => x.uid === uid));
@@ -326,31 +318,37 @@ const h: Record<string, Partial<Handler>> = {
       [a.base, b.base] = [b.base, a.base];
     },
   },
-  temple_bell: {
-    conditions(i) { i.conds = [count(i.owner) <= 5]; },
-    flat(i) { if (i.conds[0]) for (const x of mine(i)) flat(x, Math.floor(maxKeptBase(i.owner) / 2), i); },
-  },
 
   // ---------------- Aztec Empire ----------------
-  // Before unveiling: you can set aside 1 artefact from your hand; it's destroyed during the sale, and all your artefacts gain 20.
-  obsidian_dagger: {
-    setAside() { return 1; },
-    flat(i) { if (i.setAside.length) for (const x of mine(i)) flat(x, 20, i); },
-  },
+  // Priority +1: you can destroy up to 2 artefacts from your hand (Joe, 11 Dec: 0, 1 or 2). +30 each; ×2 if 2 from the same Set.
   sacrificial_bowl: {
-    conditions(i) { i.conds = [handNow(i.owner).length === 0]; },
-    mult(i) { if (i.conds[0]) mult(i, 3, i); },
+    kind: "bowl",
+    acts(i) { return handNow(i.owner).length > 0 || i.owner.input.choices?.[i.uid] !== undefined; },
+    act(i) {
+      const v = choice<string[] | string | null>(i, undefined, null, L("You can choose up to 2 artefacts from your hand to destroy.", "Vous pouvez choisir jusqu'à 2 artéfacts de votre main à détruire."));
+      const uids = [...new Set(Array.isArray(v) ? v : typeof v === "string" && v ? [v] : [])].slice(0, 2);
+      i.did.destroyed = [];
+      for (const uid of uids) {
+        const h = handNow(i.owner).find((x) => x.uid === uid);
+        if (!h) continue;
+        destroyHeld(i.owner, h, cardLabel(i.card));
+        i.did.destroyed.push(h);
+      }
+    },
+    conditions(i) { const d = i.did.destroyed ?? []; i.conds = [d.length === 2 && d[0].card.set === d[1].card.set]; },
+    flat(i) { flat(i, 30 * (i.did.destroyed?.length ?? 0), i); },
+    mult(i) { if (i.conds[0]) mult(i, 2, i); },
   },
   heart_of_obsidian: { conditions: conds(false) }, // a sold Heart that isn't destroyed; the destroyed bonus is in the engine
   omen_stone: {},
   devouring_idol: { flat(i) { flat(i, 50 * i.owner.destroyedCount, i); } },
+  // Priority −1: on the last turn, if it's still in your hand after the sale, destroy it for 300 gold.
   emperors_sealed_urn: {
     conditions(i, ctx) { i.conds = [isLastTurn(ctx, i.owner), false]; }, // sold, so not "still in your hand"
-    kept(h, p, ctx) {
+    kept(h, p, ctx, level) {
       if (h.destroyed || !isLastTurn(ctx, p)) return;
-      h.destroyed = true; // after the sale, so it doesn't count for the Devouring Idol
-      p.result.destroyed.push({ uid: h.uid, name: cardLabel(h.card), from: "hand", by: cardLabel(h.card), count: 1 });
-      p.result.gold.push({ source: cardLabel(h.card), amount: 300, afterSale: true });
+      destroyHeld(p, h, cardLabel(h.card), "afterSale"); // after the sale, so it doesn't count for the Devouring Idol
+      p.result.gold.push({ source: cardLabel(h.card), amount: 300, afterSale: true, priority: level });
     },
   },
   eclipse_stone: {}, // read by isLastTurn(): only its owner's last-turn effects
@@ -359,11 +357,24 @@ const h: Record<string, Partial<Handler>> = {
     flat(i, ctx) { flat(i, 20 * ctx.turn, i); },
     mult(i) { if (i.conds[0]) mult(i, 2, i); },
   },
-  // Before unveiling, if this is the last turn: up to 3 artefacts from your hand set aside, destroyed during the sale, +50 each.
+  // Priority +2, if this is the last turn: draw 3 (the table draws them into your hand: `{ drew, destroy }`), destroy any of them, +40 each.
   torch_of_the_last_day: {
-    setAside(i, ctx) { return isLastTurn(ctx, i.owner) ? 3 : 0; },
+    kind: "torch",
+    acts(i, ctx) { return isLastTurn(ctx, i.owner); },
+    act(i) {
+      const v = choice<{ drew?: string[]; destroy?: string[] } | string[] | null>(i, undefined, null, L("Draw 3 artefacts, then choose which of them to destroy.", "Piochez 3 artéfacts, puis choisissez lesquels détruire."));
+      const drew = v && !Array.isArray(v) ? v.drew : undefined;
+      const uids = [...new Set(Array.isArray(v) ? v : v?.destroy ?? [])].filter((u) => !drew || drew.includes(u)).slice(0, 3);
+      i.did.destroyed = [];
+      for (const uid of uids) {
+        const h = handNow(i.owner).find((x) => x.uid === uid);
+        if (!h) continue;
+        destroyHeld(i.owner, h, cardLabel(i.card));
+        i.did.destroyed.push(h);
+      }
+    },
     conditions(i, ctx) { i.conds = [isLastTurn(ctx, i.owner)]; },
-    flat(i) { flat(i, 50 * i.setAside.length, i); },
+    flat(i) { flat(i, 40 * (i.did.destroyed?.length ?? 0), i); },
   },
   prophetic_scroll: {
     conditions(i, ctx) { i.conds = [isLastTurn(ctx, i.owner)]; },
@@ -397,14 +408,15 @@ const h: Record<string, Partial<Handler>> = {
     },
     conditions(i) { i.conds = [serpents(i.owner) >= 4]; },
   },
-  // On unveiling: destroy your entire hand, unless you sell 4+ Curse of the Serpent (then +30 to your other artefacts instead).
+  // Priority −2, after the sale: destroy your entire hand, unless you sold 4+ Curse of the Serpent (then +30 to your
+  // other artefacts during the sale, and you keep your hand). Destroyed after the sale, so it's too late for this turn's sale.
   obsidian_skull: {
-    unveil(i) {
-      if (serpents(i.owner) >= 4) return;
-      for (const k of i.owner.kept) destroyHeld(i.owner, k, cardLabel(i.card));
-    },
     conditions(i) { i.conds = [serpents(i.owner) >= 4]; },
     flat(i) { if (i.conds[0]) for (const x of others(i)) flat(x, 30, i); },
+    after(i) {
+      if (i.conds[0]) return;
+      for (const k of i.owner.kept) destroyHeld(i.owner, k, cardLabel(i.card), "afterSale");
+    },
   },
   // At most 500 gold from your sale (gold from other effects isn't capped), unless 4+ Serpent: then doubled instead.
   serpents_eye: {
@@ -417,13 +429,7 @@ const h: Record<string, Partial<Handler>> = {
       r.saleTotal = 500;
     },
   },
-
-  // ---------------- No Era ----------------
-  convincing_forgery: {}, // handled by the engine: becomes the copied card (chosen before unveiling)
 };
-
-/** Cards whose own "On unveiling" effects the player puts in order (those that don't go first). */
-export const ON_UNVEILING = new Set(Object.entries(h).filter(([, x]) => x.unveil && !x.unveilFirst).map(([id]) => id));
 
 // ---- helpers ----
 function serpentsByItems(p: Player) {
@@ -455,19 +461,27 @@ function highestMine(i: Item, ctx: Ctx): Item[] {
   const top = Math.max(...allUnits(ctx).map((u) => u.base));
   return mine(i).filter((x) => x.units.some((u) => u.base === top));
 }
-/** Lens of Ra: the unit with the lowest base value in p's sale; on a tie, p's choice (`lens:<Lens uid>`). */
-function lensTarget(i: Item, p: Player): Unit {
-  const units = unitsOf(p);
+/** Lens of Ra: the unit with the lowest base value in p's sale, the Lens itself left out; on a tie, p's choice (`lens:<Lens uid>`). */
+function lensTarget(i: Item, p: Player): Unit | null {
+  const units = unitsOf(p).filter((u) => u.item !== i);
+  if (!units.length) return null;
   const top = Math.min(...units.map((u) => u.base));
   const tied = units.filter((u) => u.base === top);
   if (tied.length === 1) return tied[0];
   const uid = choice<string>(p, `lens:${i.uid}`, tied[0].uid, L(`${cardLabel(i.card)} (${i.owner.id}): several of your artefacts share the lowest base value. Choose the one it doubles.`, `${cardLabel(i.card)} (${i.owner.id}) : plusieurs de vos artéfacts ont la plus basse valeur de base. Choisissez celui qu'elle double.`));
   return tied.find((u) => u.uid === uid) ?? tied[0];
 }
-function katanaEra(i: Item): string | null {
-  if (!i.stored.length) return null;
-  const eras = new Set(i.stored.map((s) => s.card.era));
-  return eras.size === 1 ? [...eras][0] : null;
+/** How many of p's artefacts (Royal Doubloons is 4) count as Feudal Japan. */
+function japaneseCount(p: Player) {
+  return alive(p).filter(japanese).reduce((s, x) => s + weight(x), 0);
+}
+/** Every Era in p's sale except Pirate (an Imperial War Wagon's cards count as Feudal Japan too). */
+function saleEras(p: Player): string[] {
+  return [...new Set(alive(p).flatMap(erasOf))].filter((e) => e !== "Pirate");
+}
+/** Eras inside a Captain's Trophy Chest, Pirate not counted. */
+export function trophyEras(i: { stored: { card: { era: string } }[] }): Set<string> {
+  return new Set(i.stored.map((s) => s.card.era).filter((e) => e !== "Pirate"));
 }
 
 export const handlers: Record<string, Handler> = Object.fromEntries(

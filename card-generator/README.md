@@ -76,6 +76,12 @@ No CSV is written with `--wip` (those images aren't pushed), with `--only` (the 
 
 Text between asterisks is drawn in *italics*. It's used for the small precisions at the end of a card, in parentheses: `(*even if it's you!*)`. Write them the same way in the card note, in both languages.
 
+### Timing labels and priority
+
+The *Next turn:* label (*Au prochain tour :*) at the start of a sentence is drawn in **bold**. *After the sale* isn't bold: those cards have a negative priority ribbon instead.
+
+A **Priority** keyword (`Priority +2`, or `Priorité +2` in French) gets its own ribbon style: a pale ribbon in the set colour with a double-chevron icon, always drawn above the other keyword ribbons. Write it in the `keyword` field like any other keyword, e.g. `Priority +1, Attachment: Feudal Japan`. Positive priorities get upward chevrons, negative ones (`Priority −1`, after the sale) get downward chevrons.
+
 ### Options
 
 | Option | What it does |

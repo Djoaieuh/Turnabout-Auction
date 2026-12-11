@@ -28,7 +28,8 @@ export interface Item {
   base: number;
   units: Unit[];
   conds: boolean[]; // every "If" on the card, true when met
-  setAside: Held[]; // Dagger, Torch: artefacts from the hand set aside before unveiling
+  /** What its Step 2 action did (Torch of the Last Day, Sacrificial Bowl, Sacred Prayer Beads), for its sell value in Step 3. */
+  did: { destroyed?: Held[]; shuffledBase?: number; target?: string };
 }
 
 export interface Held {
@@ -43,7 +44,7 @@ export interface Player {
   gold: number;
   items: Item[]; // every sold artefact, stored and attached included, in sale order
   keptAtReveal: Held[]; // the hand at the reveal (for the game log)
-  kept: Held[]; // live: destroying from hand marks these (set-aside cards are not in it)
+  kept: Held[]; // live: destroying from hand marks these; a card shuffled into the deck leaves it
   destroyedCount: number;
   heartsDestroyed: number;
   result: PlayerResult;
@@ -55,6 +56,8 @@ export interface Ctx {
   players: Player[];
   catalog: Map<string, Card>;
   crownOfRaActive: boolean;
+  /** Captain Kidd's Lost Treasures destroyed with their own ability since the start of the game */
+  lostTreasures: number;
 }
 
 // ---------- helpers used by handlers ----------
@@ -67,6 +70,16 @@ export const weight = (i: Item) => (i.card.id === "royal_doubloons" && i.active 
 export const count = (p: Player) => alive(p).reduce((s, i) => s + weight(i), 0);
 export const countSet = (p: Player, set: string) => alive(p).filter((i) => i.card.set === set).reduce((s, i) => s + weight(i), 0);
 export const serpents = (p: Player) => countSet(p, "Curse of the Serpent");
+/** Priority +X / −X keyword (0 without one). */
+export const priorityOf = (card: Card) => card.keywords.find((k) => k.kind === "Priority")?.value ?? 0;
+/** Stored in an Imperial War Wagon that has its effect: also counts as Feudal Japan (0.4). */
+export const inWarWagon = (x: Item) => {
+  const w = x.storedIn;
+  return !!w && w.card.id === "imperial_war_wagon" && w.active && w.automated && !w.destroyed;
+};
+/** Every Era an artefact counts as being from, for every card that checks Eras. */
+export const erasOf = (x: Item): string[] => (inWarWagon(x) && x.card.era !== "Feudal Japan" ? [x.card.era, "Feudal Japan"] : [x.card.era]);
+export const fromEra = (x: Item, era: string) => erasOf(x).includes(era);
 export const isLastTurn = (ctx: Ctx, p: Player) =>
   ctx.turn === ctx.lastTurn || alive(p).some((i) => i.card.id === "eclipse_stone" && i.active && i.automated);
 /** Your hand after the sale's destroy effects (ruling: hand conditions are checked after destruction). */
@@ -95,12 +108,15 @@ export function mult(target: Item | Unit, value: number, source: Item | string) 
   for (const u of units) u.mods.push({ kind: "mult", value, source: name });
 }
 
-export function destroyHeld(p: Player, h: Held, by: string, from: "hand" | "setAside" = "hand") {
+/** Destroys a card from the hand. In Step 4 (`afterSale`) it's too late to count for this turn's sale (Devouring Idol, Heart of Obsidian). */
+export function destroyHeld(p: Player, h: Held, by: string, from: "hand" | "afterSale" = "hand") {
   if (h.destroyed) return;
   h.destroyed = true;
   const n = h.card.id === "royal_doubloons" ? 4 : 1;
-  p.destroyedCount += n;
-  if (h.card.id === "heart_of_obsidian") p.heartsDestroyed++;
+  if (from === "hand") {
+    p.destroyedCount += n;
+    if (h.card.id === "heart_of_obsidian") p.heartsDestroyed++;
+  }
   p.result.destroyed.push({ uid: h.uid, name: cardLabel(h.card), from, by, count: n });
 }
 

@@ -1,6 +1,6 @@
 // Cards as physical objects on the table: Joe's renders, a card back, and the hover zoom.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { cardKeyword, cardName, cardText, catalog, colour, setName, type Lang } from "../shared.js";
+import { cardName, cardText, CardText, catalog, colour, PriorityRibbon, setName, splitKeywords, type Lang } from "../shared.js";
 import { cardLabel } from "../../i18n.js";
 import { useT } from "../i18n.js";
 
@@ -46,7 +46,8 @@ export function CardArt({ id, lang, w }: { id: string; lang: Lang; w: number }) 
 
 function FallbackFace({ id, lang, w }: { id: string; lang: Lang; w: number }) {
   const c = catalog.get(id);
-  const kw = c && cardKeyword(c, lang);
+  const kws = c && splitKeywords(c, lang);
+  const kw = kws?.rest;
   return (
     <div className="art-fallback">
       <div className="face" style={{ width: FACE_W, height: cardH(FACE_W), transform: `scale(${w / FACE_W})` }}>
@@ -54,8 +55,9 @@ function FallbackFace({ id, lang, w }: { id: string; lang: Lang; w: number }) {
           <>
             <div className="face-head" style={{ background: colour(c) }}><span>{setName(c, lang)}</span><b>{c.baseValue ?? "?"}</b></div>
             <div className="face-name">{cardName(c, lang)}</div>
+            {kws?.priority && <PriorityRibbon value={kws.priority.value} label={kws.priority.label} className="face-kw pri-ribbon" />}
             {kw && <div className="face-kw" style={{ background: colour(c) }}>{kw}</div>}
-            <div className="face-text">{cardText(c, lang)}</div>
+            <div className="face-text"><CardText text={cardText(c, lang)} /></div>
           </>
         ) : <div className="face-name">{id}</div>}
       </div>

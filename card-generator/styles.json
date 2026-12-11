@@ -93,6 +93,12 @@
       "color": "#257A74",
       "icon": "M4 18 L3 7.5 L8 11.5 L12 4.5 L16 11.5 L21 7.5 L20 18 Z M4 21.5 H20"
     },
+    "Seven Seas": {
+      "label": "Seven Seas",
+      "label_fr": "Sept Mers",
+      "color": "#257A74",
+      "icon": "M18 12 A6 6 0 1 1 6 12 A6 6 0 1 1 18 12 M14 12 A2 2 0 1 1 10 12 A2 2 0 1 1 14 12 M14 12 H22 M10 12 H2 M12 14 V22 M12 10 V2 M13.4 13.4 L19.1 19.1 M10.6 10.6 L4.9 4.9 M13.4 10.6 L19.1 4.9 M10.6 13.4 L4.9 19.1"
+    },
     "The Arts": {
       "label": "The Arts",
       "label_fr": "Les Arts",

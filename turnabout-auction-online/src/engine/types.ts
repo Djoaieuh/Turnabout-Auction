@@ -20,6 +20,8 @@ export interface CardState {
   obtainedThisTurn?: boolean;
   obtainedByTrade?: boolean;
   revealedThisTurn?: boolean;
+  /** Drawn by this player this turn (not received in a trade): Golden Buddha. */
+  drawnThisTurn?: boolean;
 }
 
 /** Effect typed in by hand for a card the app doesn't automate (or whose text changed). */
@@ -42,13 +44,13 @@ export interface PlayerInput {
   tradedWith?: string[];
   /** Number of trades taken part in this turn. */
   trades?: number;
-  mapPartsSoldBefore?: number;
   /** Own artefacts destroyed earlier this turn (trading phase, Necklace of Quetzalcoatl…). */
   destroyedBefore?: number;
   state?: Record<Uid, CardState>;
-  /** Answers to "of your choice", keyed by the uid of the card asking (see handlers). Choices made before unveiling
-   * (Obsidian Dagger, Torch of the Last Day: uids from the hand; Yin-Yang Medallion: 2 sold uids) and on unveiling
-   * (`eye:<Eye of Ra uid>`, `unveilOrder`: own On-unveiling cards in order) and in Step 3 (`lens:<Lens uid>`…) all go here. */
+  /** Answers to "of your choice", keyed by the uid of the card asking (see handlers). Step 2 priority actions
+   * (`eye:<Eye of Ra uid>`; Torch of the Last Day `{ drew, destroy }`; Sacrificial Bowl: up to 2 hand uids; Sacred Prayer
+   * Beads `{ uid, card }`; Yin-Yang Medallion: 2 sold uids; Cleopatra's Pearls: a sold uid; `actionOrder`: the keys in the
+   * order this player did them) and Step 3 choices (`lens:<Lens uid>`…) all go here. */
   choices?: Record<string, unknown>;
   manual?: Record<Uid, ManualEntry>;
 }
@@ -57,6 +59,8 @@ export interface SellInput {
   turn: number;
   lastTurn?: number; // 5
   players: PlayerInput[];
+  /** Captain Kidd's Lost Treasures destroyed with their own ability since the start of the game (every player's). */
+  lostTreasures?: number;
 }
 
 export interface Modifier {
@@ -83,14 +87,28 @@ export interface PlayerResult {
   saleTotal: number;
   /** Set when Serpent's Eye capped the sale. */
   cappedFrom?: number;
-  /** Gold besides the sale; `afterSale` once every player has been paid (Spear of Mercy, Emperor's Sealed Urn). */
-  gold: { source: string; amount: number; afterSale?: boolean }[];
+  /** Gold besides the sale; `afterSale` once every player has been paid, at that `priority` (Urn −1, Spear −2). */
+  gold: { source: string; amount: number; afterSale?: boolean; priority?: number }[];
   total: number;
-  /** `setAside`: chosen from the hand before unveiling (Dagger, Torch) and destroyed during the sale. */
-  destroyed: { uid: Uid; name: string; from: "hand" | "sale" | "setAside"; by: string; count: number }[];
+  /** `afterSale`: destroyed from the hand in Step 4 (Obsidian Skull, Emperor's Sealed Urn): too late to count this turn. */
+  destroyed: { uid: Uid; name: string; from: "hand" | "sale" | "afterSale"; by: string; count: number }[];
   nextTurn: { source: string; effect: string; draw?: NextDrawEffect[] }[];
   prompts: { uid: Uid; card: string; message: string }[];
+  /** Step 2 priority actions this player has to do: their own Priority +X cards, and every Eye of Ra on the table.
+   * `key` is where the answer goes in `choices`; `done` once answered. */
+  actions: StepAction[];
   manual: { uid: Uid; card: string; status: Card["status"] }[];
+}
+
+export interface StepAction {
+  key: string;
+  /** uid of the card asking (the Eye of Ra for an Eye's question, which may be another player's) */
+  uid: Uid;
+  card: string; // card id
+  owner: string; // player who owns the card
+  priority: number;
+  kind: "eye" | "torch" | "bowl" | "beads" | "yinyang" | "pearls";
+  done: boolean;
 }
 
 /** What a next-turn effect does to the draw, for the table to apply it. */

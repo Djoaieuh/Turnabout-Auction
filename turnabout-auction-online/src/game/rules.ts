@@ -4,7 +4,7 @@ import type { Card } from "../cards/types.js";
 import { sell } from "../engine/sell.js";
 import type { SaleNode, SellResult } from "../engine/types.js";
 import type { Action, CardInst, GameEvent, GameState, LogEntry, ManualTool, NextTurnDraw, Offer, OfferAsk, OfferGive, OfferView, Pending, Phase, PlayerState, PlayerView, SaleFacts } from "./types.js";
-import { effectiveCard, saleProblems, secretProblems, walkSale } from "./validate.js";
+import { effectiveCard, saleProblems, walkSale } from "./validate.js";
 import { both, cardLabel, eraLabel, L, lang, plural, type Bi, type Lang } from "../i18n.js";
 
 export const HAND_SIZE = 9;
@@ -48,6 +48,7 @@ export function allEras(r: Rules) {
 const newPlayer = (seat: string, name: string): PlayerState => ({
   seat, name, gold: STARTING_GOLD, reserve: [], display: [], drawn: [], pendingReserve: null, placed: false, doneTrading: false,
   sale: [], facts: { firstTrade: false, tradedWith: [], trades: 0 }, locked: false, secret: {}, choices: {}, manual: {}, confirmed: false,
+  actions: {}, actionOrder: [], torchDrawn: {}, lastReceived: null,
   history: {}, mapPartsSold: 0, destroyedThisTurn: 0, owesDestroy: 0, pending: [], stats: { trades: 0, bestSale: 0, bestSaleTurn: 0 },
 });
 const noNextDraw = (): NextTurnDraw => ({ extra: {}, none: {}, exactly: null, destroyAfterDraw: {} });
@@ -88,24 +89,39 @@ const RENAMED_0_2: Record<string, string> = {
   trading_crate: "golden_chest",
   trading_manifest: "company_ledger",
 };
+/** Card ids renamed in 0.4 (same card, new name). */
+const RENAMED_0_4: Record<string, string> = {
+  company_ledger: "captains_ledger",
+  rearguard_banner: "warlords_golden_helmet",
+  emperors_katana_stand: "imperial_war_wagon",
+  commanders_war_fan: "samurai_clan_banner",
+};
+const renamed = (id: string) => RENAMED_0_4[RENAMED_0_2[id] ?? id] ?? RENAMED_0_2[id];
 /** Renames old card ids anywhere in a saved game (cards, sales, pending questions). */
 function renameCards(x: unknown): void {
   if (Array.isArray(x)) { x.forEach(renameCards); return; }
   if (!x || typeof x !== "object") return;
   const o = x as Record<string, unknown>;
-  if (typeof o.card === "string" && RENAMED_0_2[o.card]) o.card = RENAMED_0_2[o.card];
-  if (typeof o.source === "string" && RENAMED_0_2[o.source]) o.source = RENAMED_0_2[o.source];
+  if (typeof o.card === "string" && renamed(o.card)) o.card = renamed(o.card);
+  if (typeof o.source === "string" && renamed(o.source)) o.source = renamed(o.source);
   for (const v of Object.values(o)) renameCards(v);
 }
 
-/** Fills in fields added after a game was saved, so old saves keep working. */
-export function upgrade(g: GameState): GameState {
+/** Fills in fields added after a game was saved, so old saves keep working. With the rules, cards that have left the
+ * game since (Rising Sun Amulet in 0.2; Map Piece, Royal Seal, Golden Daruma… in 0.4) are taken out of unfinished games. */
+export function upgrade(g: GameState, r?: Rules): GameState {
   if (g.phase !== "finished") {
     for (const k of ["deck", "discard", "players", "offers", "trades"] as const) renameCards(g[k]);
-    // Rising Sun Amulet left the game in 0.2
-    const gone = (c: CardInst) => c.card !== "rising_sun_amulet";
+    const gone = (c: CardInst) => c.card !== "rising_sun_amulet" && (!r || r.catalog.has(c.card));
     g.deck = g.deck.filter(gone);
-    for (const p of Object.values(g.players)) { p.reserve = p.reserve.filter(gone); p.display = p.display.filter(gone); p.drawn = p.drawn.filter(gone); }
+    g.discard = g.discard.filter(gone);
+    const keepNode = (n: SaleNode): boolean => gone(n);
+    const cleanSale = (ns: SaleNode[]): SaleNode[] => ns.filter(keepNode).map((n) => ({ ...n, attached: n.attached && cleanSale(n.attached), stored: n.stored && cleanSale(n.stored) }));
+    for (const p of Object.values(g.players)) {
+      p.reserve = p.reserve.filter(gone); p.display = p.display.filter(gone); p.drawn = p.drawn.filter(gone);
+      p.sale = cleanSale(p.sale ?? []);
+      p.pending = (p.pending ?? []).filter((x) => !("cards" in x) || (x.cards = x.cards.filter(gone)).length > 0);
+    }
   }
   g.offers ??= [];
   g.trades ??= [];
@@ -118,11 +134,17 @@ export function upgrade(g: GameState): GameState {
     if (o.status === "open" && (o.ask as { reserveCount?: number }).reserveCount) { o.status = "void"; setReason(o, () => L("Reserve cards can no longer be asked for.", "On ne peut plus demander de cartes de la réserve.")); }
     delete (o.ask as { reserveCount?: number }).reserveCount;
   }
+  g.lostTreasures ??= 0;
+  g.actionLevel ??= null;
   for (const p of Object.values(g.players)) {
     p.pending ??= [];
     p.stats ??= { trades: 0, bestSale: 0, bestSaleTurn: 0 };
     p.secret ??= {};
     p.owesDestroy ??= 0;
+    p.actions ??= {};
+    p.actionOrder ??= [];
+    p.torchDrawn ??= {};
+    p.lastReceived ??= null;
   }
   return g;
 }
@@ -131,7 +153,7 @@ export function createGame(r: Rules, id: string, hostName: string, token: string
   const g: GameState = {
     id, version: r.version, createdAt: new Date().toISOString(), phase: "lobby", turn: 0, lastTurn: 5, host: "p1",
     seats: [], eras: [], deck: [], discard: [], players: {}, turns: [], winners: [], log: [], nextUid: 1,
-    offers: [], trades: [], nextDraw: noNextDraw(), firstTrade: null, offerBlocks: {}, events: [],
+    offers: [], trades: [], nextDraw: noNextDraw(), firstTrade: null, offerBlocks: {}, events: [], lostTreasures: 0, actionLevel: null,
   };
   join(g, hostName, token);
   return g;
@@ -241,6 +263,7 @@ function startTurn(r: Rules, g: GameState) {
   for (const p of players(g)) {
     Object.assign(p, {
       drawn: [], pendingReserve: null, placed: false, doneTrading: false, sale: [], locked: false, secret: {}, choices: {}, manual: {}, confirmed: false,
+      actions: {}, actionOrder: [], torchDrawn: {}, lastReceived: null,
       facts: { firstTrade: false, tradedWith: [], trades: 0 }, destroyedThisTurn: 0, owesDestroy: 0,
     });
     const nd = g.nextDraw;
@@ -249,7 +272,7 @@ function startTurn(r: Rules, g: GameState) {
       const c = drawOne(g);
       if (!c) break;
       p.drawn.push(c);
-      p.history[c.uid] = { obtainedTurn: g.turn, byTrade: false };
+      p.history[c.uid] = { obtainedTurn: g.turn, byTrade: false, drawnTurn: g.turn };
     }
     p.pending = p.pending.filter((x) => x.kind === "place");
     p.owesDestroy = nd.destroyAfterDraw[p.seat] ?? 0; // at the end of the draw phase, even if they couldn't draw
@@ -321,10 +344,12 @@ function advance(r: Rules, g: GameState) {
     log(g, "game", () => L("Selling phase.", "Phase de vente."));
   }
   if (g.phase === "sell" && ps.every((p) => p.locked)) {
-    g.phase = "results";
+    g.phase = "actions";
+    g.actionLevel = null;
     for (const p of ps) p.confirmed = false;
     log(g, "game", () => L("Sales revealed. ", "Ventes révélées. ") + ps.map((p) => `${p.name}${L(":", " :")} ${walkSale(p.sale).length ? names(r, walkSale(p.sale).map((w) => ({ uid: w.node.uid, card: w.node.card }))) : L("nothing", "rien")}`).join(" · "));
   }
+  if (g.phase === "actions") stepActions(r, g);
   if (g.phase === "results" && ps.every((p) => p.confirmed)) finishSale(r, g);
 }
 
@@ -335,17 +360,18 @@ export function sellInput(g: GameState) {
     lastTurn: g.lastTurn,
     players: players(g).map((p) => {
       const sold = new Set(walkSale(p.sale).map((w) => w.node.uid));
-      const state: Record<string, { obtainedThisTurn?: boolean; obtainedByTrade?: boolean; revealedThisTurn?: boolean }> = {};
+      const state: Record<string, { obtainedThisTurn?: boolean; obtainedByTrade?: boolean; revealedThisTurn?: boolean; drawnThisTurn?: boolean }> = {};
       for (const uid of sold) {
         const h = p.history[uid];
-        if (h) state[uid] = { obtainedThisTurn: h.obtainedTurn === g.turn, obtainedByTrade: h.byTrade, revealedThisTurn: h.revealedTurn === g.turn };
+        if (h) state[uid] = { obtainedThisTurn: h.obtainedTurn === g.turn, obtainedByTrade: h.byTrade, revealedThisTurn: h.revealedTurn === g.turn, drawnThisTurn: h.drawnTurn === g.turn };
       }
       return {
         id: p.seat, gold: p.gold, sale: p.sale, kept: hand(p).filter((c) => !sold.has(c.uid)),
         firstTrade: p.facts.firstTrade, tradedWith: p.facts.tradedWith, trades: p.facts.trades,
-        mapPartsSoldBefore: p.mapPartsSold, destroyedBefore: p.destroyedThisTurn, state, choices: { ...p.choices, ...p.secret }, manual: p.manual,
+        destroyedBefore: p.destroyedThisTurn, state, choices: { ...p.choices, ...p.actions, actionOrder: p.actionOrder }, manual: p.manual,
       };
     }),
+    lostTreasures: g.lostTreasures,
   };
 }
 
@@ -376,8 +402,6 @@ function finishSale(r: Rules, g: GameState) {
         }
       }
     }
-    // an artefact destroyed by the Eye of Ra no longer counts as sold
-    p.mapPartsSold += sold.filter((w) => effectiveCard(w.node, p.sale, r.catalog).id === "captain_kidds_map_piece" && !pr.destroyed.some((d) => d.from === "sale" && d.uid === w.node.uid)).length;
     p.gold += pr.total;
     for (const n of pr.nextTurn) for (const d of n.draw ?? []) {
       if (!g.players[d.player]) continue;
@@ -399,7 +423,7 @@ function finishSale(r: Rules, g: GameState) {
       gold: pr.gold, total: pr.total, goldBefore, goldAfter: p.gold,
       destroyed: pr.destroyed.map((d) => ({ name: d.name, from: d.from, by: d.by })),
       nextTurn: pr.nextTurn.map((n) => ({ source: n.source, effect: n.effect })),
-      kept: cardIds(hand(p)), beforeUnveiling: p.secret, choices: p.choices, manual: p.manual,
+      kept: cardIds(hand(p)), actions: p.actions, actionOrder: p.actionOrder, choices: p.choices, manual: p.manual,
     });
     record.sales[p.seat] = {
       cards: sold.map((w) => r.catalog.get(w.node.card)!.name), lines: pr.units.map((u) => `${u.name}: ${u.line}`),
@@ -433,6 +457,134 @@ function finishSale(r: Rules, g: GameState) {
   }
   g.turn++;
   startTurn(r, g);
+}
+
+// ---------------- Sell phase, Step 2: priority actions ----------------
+
+const ACTION_CARD: Record<string, string> = { eye: "eye_of_ra", torch: "torch_of_the_last_day", bowl: "sacrificial_bowl", beads: "sacred_prayer_beads", yinyang: "yin_yang_medallion", pearls: "cleopatras_pearls" };
+
+/** Step 2: resolves the Priority +X actions one priority at a time, highest first. Moves to Step 3 (results) once none is left. */
+function stepActions(r: Rules, g: GameState) {
+  const res = computeResults(r, g);
+  const open = res.players.flatMap((pr) => pr.actions.filter((x) => !x.done).map((x) => ({ seat: pr.id, x })));
+  if (!open.length) {
+    g.actionLevel = null;
+    g.phase = "results";
+    for (const p of players(g)) p.confirmed = false;
+    return;
+  }
+  const level = Math.max(...open.map((o) => o.x.priority));
+  if (g.actionLevel === level) return;
+  g.actionLevel = level;
+  // Torch of the Last Day draws its 3 when its priority comes up, before anyone chooses
+  for (const { seat, x } of open) if (x.priority === level && x.kind === "torch") torchDraw(r, g, g.players[seat], x.uid);
+  const who = [...new Set(open.filter((o) => o.x.priority === level).map((o) => o.seat))].map((s) => nameOf(g, s));
+  log(g, "game", () => L(`Priority +${level}: ${andList(who)} ${who.length > 1 ? "act" : "acts"}.`, `Priorité +${level} : ${andList(who)} ${who.length > 1 ? "agissent" : "agit"}.`));
+}
+
+/** The 3 artefacts a Torch of the Last Day draws go into the hand (reserve first, while there's room). */
+function torchDraw(r: Rules, g: GameState, p: PlayerState, torch: string) {
+  if (p.torchDrawn[torch]) return;
+  const cards: CardInst[] = [];
+  for (let k = 0; k < 3; k++) { const d = drawOne(g); if (!d) break; cards.push(d); }
+  p.torchDrawn[torch] = cards.map((c) => c.uid);
+  for (const c of cards) {
+    p.history[c.uid] = { obtainedTurn: g.turn, byTrade: false, drawnTurn: g.turn };
+    putOnDisplay(r, g, p, c); // face up, on the display (Joe, 11 Dec)
+  }
+  ev(g, "ability", p.seat, { card: "torch_of_the_last_day", drew: cardIds(cards) });
+  log(g, "game", () => L(`${p.name}'s ${idName(r, "torch_of_the_last_day")} drew ${cards.length} artefact${cards.length === 1 ? "" : "s"}.`, `La ${idName(r, "torch_of_the_last_day")} de ${p.name} a pioché ${cards.length} artéfact${cards.length > 1 ? "s" : ""}.`), p.seat);
+}
+
+/** One answer to one Step 2 action. Checked against what's on the table now. */
+function actStep(r: Rules, g: GameState, p: PlayerState, key: string, answer: unknown) {
+  const mine = computeResults(r, g).players.find((x) => x.id === p.seat)!;
+  const task = mine.actions.find((x) => x.key === key && !x.done) ?? fail(() => L("There's nothing to answer there.", "Il n'y a rien à répondre ici."));
+  if (task.priority !== g.actionLevel) fail(() => L(`Wait for the Priority +${g.actionLevel} actions first.`, `Attendez d'abord les actions de Priorité +${g.actionLevel}.`));
+  const card = idName(r, task.card);
+  const sold = new Set(walkSale(p.sale).map((w) => w.node.uid));
+  // sold and not destroyed by a higher priority (an Eye of Ra, +3); this priority's own picks aren't made yet
+  const alive = new Set(task.priority >= 3 ? sold : mine.units.map((u) => u.uid.split("#")[0]));
+  const uidsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((u): u is string => typeof u === "string") : typeof v === "string" && v ? [v] : []);
+  // hand artefacts another action of yours already took this priority (a Bowl's picks are destroyed at the sale)
+  const taken = new Set(Object.entries(p.actions).filter(([k]) => k !== key && mine.actions.some((x) => x.key === k && x.kind === "bowl")).flatMap(([, v]) => uidsOf(v)));
+  const inHand = (u: string) => hand(p).some((c) => c.uid === u) && !sold.has(u) && !taken.has(u);
+  const cardOf = (u: string) => [...hand(p), ...walkSale(p.sale).map((w) => ({ uid: w.node.uid, card: w.node.card }))].find((c) => c.uid === u)!;
+  let note: () => string;
+  switch (task.kind) {
+    case "eye": {
+      const u = uidsOf(answer)[0];
+      const otherEyes = Object.entries(p.actions).filter(([k]) => k.startsWith("eye:") && k !== key).map(([, v]) => v);
+      if (![...alive].some((x) => !otherEyes.includes(x))) { // another Eye of Ra already took their last artefact
+        p.actions[key] = false;
+        note = () => L(`${p.name} had nothing left on sale for the ${card}.`, `${p.name} n'avait plus rien en vente pour l'${card}.`);
+        break;
+      }
+      if (!u || !alive.has(u) || otherEyes.includes(u)) fail(() => L("Choose one of your artefacts on sale.", "Choisissez un de vos artéfacts en vente."));
+      p.actions[key] = u;
+      note = () => L(`${p.name} destroyed ${cardName(r, cardOf(u))} (${card}).`, `${p.name} a détruit ${cardName(r, cardOf(u))} (${card}).`);
+      break;
+    }
+    case "torch": {
+      const drew = p.torchDrawn[task.uid] ?? [];
+      const us = [...new Set(uidsOf(answer))];
+      if (us.some((u) => !drew.includes(u) || !inHand(u))) fail(() => L(`Choose among the artefacts the ${card} drew.`, `Choisissez parmi les artéfacts piochés par la ${card}.`));
+      p.actions[key] = { drew, destroy: us };
+      note = () => (us.length ? L(`${p.name} destroyed ${names(r, us.map(cardOf))} (${card}).`, `${p.name} a détruit ${names(r, us.map(cardOf))} (${card}).`) : L(`${p.name} kept what the ${card} drew.`, `${p.name} a gardé ce que la ${card} a pioché.`));
+      break;
+    }
+    case "bowl": {
+      const us = [...new Set(uidsOf(answer))];
+      if (us.length > 2 || us.some((u) => !inHand(u))) fail(() => L("Choose up to 2 artefacts from your hand.", "Choisissez jusqu'à 2 artéfacts de votre main."));
+      p.actions[key] = us;
+      note = () => (us.length ? L(`${p.name} destroyed ${names(r, us.map(cardOf))} (${card}).`, `${p.name} a détruit ${names(r, us.map(cardOf))} (${card}).`) : L(`${p.name} didn't use the ${card}.`, `${p.name} n'a pas utilisé la ${card}.`));
+      break;
+    }
+    case "beads": {
+      const u = uidsOf(answer)[0];
+      if (!u || !inHand(u)) fail(() => L("Choose an artefact from your hand.", "Choisissez un artéfact de votre main."));
+      const c = takeFromHand(p, u);
+      delete p.history[c.uid];
+      g.deck = shuffle(r, [...g.deck, c]);
+      p.actions[key] = { uid: c.uid, card: c.card };
+      note = () => L(`${p.name} shuffled ${cardName(r, c)} back into the deck (${card}).`, `${p.name} a remis ${cardName(r, c)} dans la pioche (${card}).`);
+      break;
+    }
+    case "yinyang": {
+      const us = uidsOf(answer);
+      if (us.length && (us.length !== 2 || us[0] === us[1] || !us.every((u) => alive.has(u)))) fail(() => L("Choose 2 different artefacts you are selling, or none.", "Choisissez 2 artéfacts différents que vous vendez, ou aucun."));
+      p.actions[key] = us.length ? us : false;
+      note = () => (us.length ? L(`${p.name} swapped the base values of ${names(r, us.map(cardOf))} (${card}).`, `${p.name} a échangé les valeurs de base de ${names(r, us.map(cardOf))} (${card}).`) : L(`${p.name} didn't use the ${card}.`, `${p.name} n'a pas utilisé le ${card}.`));
+      break;
+    }
+    case "pearls": {
+      const u = uidsOf(answer)[0];
+      if (!u || !alive.has(u)) fail(() => L("Choose one of your artefacts on sale.", "Choisissez un de vos artéfacts en vente."));
+      p.actions[key] = u;
+      note = () => L(`${p.name} chose ${cardName(r, cardOf(u))} for the ${card}.`, `${p.name} a choisi ${cardName(r, cardOf(u))} pour les ${card}.`);
+      break;
+    }
+  }
+  p.actionOrder.push(key);
+  ev(g, "answered", p.seat, { kind: task.kind, source: ACTION_CARD[task.kind], key, answer: p.actions[key] });
+  log(g, "game", note!, p.seat);
+}
+
+/** The default answer to a Step 2 action, when the host makes everyone ready. */
+export function defaultAction(r: Rules, g: GameState, p: PlayerState, kind: string, key: string): unknown {
+  const base = (c: CardInst) => r.catalog.get(c.card)?.baseValue ?? 0;
+  const sold = new Set(walkSale(p.sale).map((w) => w.node.uid));
+  const held = hand(p).filter((c) => !sold.has(c.uid));
+  if (kind === "eye") {
+    const used = Object.entries(p.actions).filter(([k]) => k.startsWith("eye:") && k !== key).map(([, v]) => v);
+    return walkSale(p.sale).map((w) => w.node).filter((n) => !used.includes(n.uid)).sort((a, b) => (r.catalog.get(a.card)?.baseValue ?? 0) - (r.catalog.get(b.card)?.baseValue ?? 0))[0]?.uid;
+  }
+  if (kind === "beads") return [...held].sort((a, b) => base(a) - base(b))[0]?.uid; // mandatory: the lowest base value
+  if (kind === "pearls") { // the first one still on sale (an Eye of Ra may have destroyed some)
+    const alive = new Set(computeResults(r, g).players.find((x) => x.id === p.seat)?.units.map((u) => u.uid.split("#")[0]) ?? []);
+    return walkSale(p.sale).find((w) => alive.has(w.node.uid))?.node.uid;
+  }
+  return kind === "yinyang" ? null : [];
 }
 
 // ---------------- actions ----------------
@@ -552,13 +704,12 @@ function actOnce(r: Rules, g: GameState, seat: string, a: Action): void {
       }
       // Two-Set Rule and keyword problems are allowed while building; they block locking in.
       p.sale = a.sale; // trade facts (first trade, partners, count) are tracked by the server
-      if (a.secret) p.secret = a.secret;
       return;
     }
     case "lock": {
       need("sell");
       if (a.locked) {
-        const problems = () => [...saleProblems(p.sale, r.catalog), ...secretProblems(p.sale, p.secret, hand(p), r.catalog, isLastTurnFor(g, p, r))];
+        const problems = () => saleProblems(p.sale, r.catalog);
         if (problems().length) fail(() => problems()[0]);
       }
       p.locked = a.locked;
@@ -575,23 +726,24 @@ function actOnce(r: Rules, g: GameState, seat: string, a: Action): void {
     }
     case "forceReady": {
       host();
-      if (!["draw", "trade", "sell", "results"].includes(g.phase)) fail(() => L("There's nothing to wait for right now.", "Il n'y a rien à attendre pour le moment."));
+      if (!["draw", "trade", "sell", "actions", "results"].includes(g.phase)) fail(() => L("There's nothing to wait for right now.", "Il n'y a rien à attendre pour le moment."));
       forceReady(r, g, p);
+      return;
+    }
+    case "act": {
+      need("actions");
+      actStep(r, g, p, a.key, a.answer);
+      advance(r, g);
       return;
     }
     case "confirm": {
       need("results");
-      if (a.confirmed) {
-        // the Eye of Ra's choice is never made for you
-        const mine = computeResults(r, g).players.find((x) => x.id === p.seat);
-        if (mine?.prompts.some((x) => x.uid.startsWith("eye:"))) fail(() => L(`Choose which of your artefacts the ${idName(r, "eye_of_ra")} destroys first.`, `Choisissez d'abord l'artéfact que l'${idName(r, "eye_of_ra")} détruit.`));
-      }
       p.confirmed = a.confirmed;
       advance(r, g);
       return;
     }
     case "manual": {
-      need("draw", "trade", "sell", "results");
+      need("draw", "trade", "sell", "actions", "results");
       const reason = a.reason?.trim();
       if (!reason) fail(() => L("Say why (it goes in the log).", "Indiquez pourquoi (c'est noté dans le journal)."));
       const uid = "uid" in a.tool ? a.tool.uid : undefined;
@@ -724,6 +876,8 @@ function acceptOffer(r: Rules, g: GameState, p: PlayerState, id: string) {
   for (const c of [...bUp, ...bDown]) delete b.history[c.uid];
   receive(b, aUp, aDown);
   receive(a, bUp, bDown);
+  b.lastReceived = cardIds([...aUp, ...aDown]); // the Explorer's Golden Compass works on your latest trade
+  a.lastReceived = cardIds([...bUp, ...bDown]);
   const first = !g.firstTrade;
   const commission = first ? 50 * g.turn : 0;
   if (first) { a.gold += commission; b.gold += commission; g.firstTrade = { a: a.seat, b: b.seat, amount: commission }; }
@@ -762,7 +916,7 @@ function putOnDisplay(r: Rules, g: GameState, p: PlayerState, c: CardInst, _byTr
 
 // ---------------- card abilities used during trading ----------------
 
-const ABILITIES = new Set(["sealed_treasure_chest", "omen_stone", "shadow_double", "spymasters_mirror", "shadow_purse"]);
+const ABILITIES = new Set(["captain_kidds_lost_treasure", "explorers_golden_compass", "omen_stone", "shadow_double", "spymasters_mirror", "shadow_purse"]);
 
 function useAbility(r: Rules, g: GameState, p: PlayerState, uid: string, target?: string) {
   if (g.phase !== "trade") fail(() => L("Card abilities are used during the trading phase.", "Les pouvoirs des cartes s'utilisent pendant la phase d'échange."));
@@ -771,16 +925,33 @@ function useAbility(r: Rules, g: GameState, p: PlayerState, uid: string, target?
   const c = inReserve ?? p.display.find((x) => x.uid === uid) ?? fail(() => L("That artefact isn't in your hand.", "Cet artéfact n'est pas dans votre main."));
   if (!ABILITIES.has(c.card)) fail(() => L(`${cardName(r, c)} has no ability to use now.`, `${cardName(r, c)} n'a pas de pouvoir à utiliser maintenant.`));
   const destroySelf = () => { takeFromHand(p, uid); delete p.history[uid]; g.discard.push(c); p.destroyedThisTurn += 1; };
-  const drawN = (n: number) => { const out: CardInst[] = []; for (let k = 0; k < n; k++) { const d = drawOne(g); if (!d) break; p.history[d.uid] = { obtainedTurn: g.turn, byTrade: false }; out.push(d); } return out; };
+  const drawN = (n: number) => { const out: CardInst[] = []; for (let k = 0; k < n; k++) { const d = drawOne(g); if (!d) break; p.history[d.uid] = { obtainedTurn: g.turn, byTrade: false, drawnTurn: g.turn }; out.push(d); } return out; };
   const revealSelf = () => { takeFromHand(p, uid); p.history[uid] = { ...(p.history[uid] ?? { obtainedTurn: g.turn, byTrade: false }), revealedTurn: g.turn }; putOnDisplay(r, g, p, c); };
 
   switch (c.card) {
-    case "sealed_treasure_chest": {
+    case "captain_kidds_lost_treasure": {
       destroySelf();
-      const cards = drawN(1);
-      if (cards.length) p.pending.push({ id: `q${g.nextUid++}`, kind: "place", source: "sealed_treasure_chest", cards });
-      ev(g, "ability", p.seat, { card: c.card, drew: cardIds(cards) });
-      log(g, "game", () => L(`${p.name} destroyed ${cardName(r, c)} to draw ${cards.length ? "an artefact" : "(the deck is empty)"}.`, `${p.name} a détruit le ${cardName(r, c)} pour piocher ${cards.length ? "un artéfact" : "(la pioche est vide)"}.`), p.seat);
+      g.lostTreasures = (g.lostTreasures ?? 0) + 1; // the separate pile every Lost Treasure counts
+      const cards = drawN(2);
+      if (cards.length) p.pending.push({ id: `q${g.nextUid++}`, kind: "place", source: c.card, cards });
+      ev(g, "ability", p.seat, { card: c.card, drew: cardIds(cards), pile: g.lostTreasures });
+      log(g, "game", () => L(`${p.name} destroyed ${cardName(r, c)} to draw ${cards.length} artefact${cards.length === 1 ? "" : "s"}. Lost Treasures destroyed this way: ${g.lostTreasures}.`,
+        `${p.name} a détruit le ${cardName(r, c)} pour piocher ${cards.length} artéfact${cards.length > 1 ? "s" : ""}. Trésors Perdus détruits ainsi : ${g.lostTreasures}.`), p.seat);
+      break;
+    }
+    case "explorers_golden_compass": {
+      // after a trade: an artefact you received in your latest trade this turn, then an artefact from its Set, searched for in the deck
+      const got = p.lastReceived ?? [];
+      if (!got.length) fail(() => L(`Use the ${cardName(r, c)} right after a trade in which you received an artefact.`, `Utilisez la ${cardName(r, c)} juste après un échange où vous avez reçu un artéfact.`));
+      if (!target || !got.includes(target)) fail(() => L(`Choose an artefact you received in that trade (${got.map((id) => idName(r, id)).join(", ")}).`, `Choisissez un artéfact reçu lors de cet échange (${got.map((id) => idName(r, id)).join(", ")}).`));
+      const set = r.catalog.get(target!)?.set ?? "";
+      destroySelf();
+      const options = [...new Set(g.deck.filter((x) => r.catalog.get(x.card)?.set === set).map((x) => x.card))];
+      if (options.length) p.pending.push({ id: `q${g.nextUid++}`, kind: "search", source: c.card, set, options });
+      else g.deck = shuffle(r, g.deck);
+      ev(g, "ability", p.seat, { card: c.card, received: target, set, found: options });
+      log(g, "game", () => L(`${p.name} destroyed ${cardName(r, c)} to search the deck for an artefact from the ${set} Set${options.length ? "" : ": there is none"}.`,
+        `${p.name} a détruit la ${cardName(r, c)} pour chercher dans la pioche un artéfact de la collection ${set}${options.length ? "" : " : il n'y en a aucun"}.`), p.seat);
       break;
     }
     case "omen_stone": {
@@ -865,6 +1036,17 @@ function resolvePending(r: Rules, g: GameState, p: PlayerState, a: Extract<Actio
       putOnDisplay(r, g, p, c);
       break;
     }
+    case "search": {
+      const k = g.deck.findIndex((x) => x.card === a.card);
+      if (!a.card || !q.options.includes(a.card) || k < 0) fail(() => L("Choose one of the artefacts found in the deck.", "Choisissez un des artéfacts trouvés dans la pioche."));
+      const [found] = g.deck.splice(k, 1);
+      g.deck = shuffle(r, g.deck);
+      p.history[found.uid] = { obtainedTurn: g.turn, byTrade: false, drawnTurn: g.turn };
+      p.pending.push({ id: `q${g.nextUid++}`, kind: "place", source: q.source, cards: [found] });
+      ev(g, "answered", p.seat, { kind: "search", source: q.source, drew: found.card });
+      log(g, "game", () => L(`${p.name} drew an artefact from the deck and shuffled it (${idName(r, q.source)}).`, `${p.name} a pioché un artéfact dans la pioche et l'a mélangée (${idName(r, q.source)}).`), p.seat);
+      break;
+    }
     case "destroy": {
       const uids = [...new Set(a.uids ?? [])];
       if (uids.length !== q.count) fail(() => L(`Choose ${q.count} artefacts to destroy.`, `Choisissez ${q.count} artéfacts à détruire.`));
@@ -901,8 +1083,20 @@ function forceReady(r: Rules, g: GameState, by: PlayerState) {
       const answer = x.kind === "place" ? { reserve: [] }
         : x.kind === "keepOne" ? { uid: [...x.cards].sort((a, b) => base(b) - base(a))[0]?.uid }
         : x.kind === "revealOne" ? { uid: q.reserve[0]?.uid }
+        : x.kind === "search" ? { card: x.options[0] }
         : { uids: [...hand(q)].sort((a, b) => base(a) - base(b)).slice(0, x.count).map((c) => c.uid) };
       try { resolvePending(r, g, q, { type: "resolve", id: x.id, ...answer }); } catch { q.pending.shift(); }
+    }
+    if (g.phase !== start) break;
+    // Step 2: every priority action still waiting gets its default answer, one priority at a time
+    for (let k = 0; k < 20 && g.phase === "actions"; k++) {
+      const open = computeResults(r, g).players.flatMap((pr) => pr.actions.filter((x) => !x.done && x.priority === g.actionLevel).map((x) => ({ q: g.players[pr.id], x })));
+      if (!open.length) { advance(r, g); continue; }
+      for (const { q, x } of open) {
+        forced.add(q.name);
+        try { actStep(r, g, q, x.key, defaultAction(r, g, q, x.kind, x.key)); } catch { q.actions[x.key] = x.kind === "yinyang" ? false : x.kind === "torch" ? { drew: q.torchDrawn[x.uid] ?? [], destroy: [] } : []; q.actionOrder.push(x.key); }
+      }
+      advance(r, g);
     }
     if (g.phase !== start) break;
     // everyone ready for this phase
@@ -911,7 +1105,7 @@ function forceReady(r: Rules, g: GameState, by: PlayerState) {
       if (g.phase === "trade" && !q.doneTrading) { q.doneTrading = true; forced.add(q.name); }
       if (g.phase === "sell" && !q.locked) {
         const held = new Set(hand(q).map((c) => c.uid));
-        if (walkSale(q.sale).some((w) => !held.has(w.node.uid)) || [...saleProblems(q.sale, r.catalog), ...secretProblems(q.sale, q.secret, hand(q), r.catalog, isLastTurnFor(g, q, r))].length) { q.sale = []; q.secret = {}; }
+        if (walkSale(q.sale).some((w) => !held.has(w.node.uid)) || saleProblems(q.sale, r.catalog).length) q.sale = [];
         q.locked = true; forced.add(q.name);
       }
       if (g.phase === "results" && !q.confirmed) { q.confirmed = true; forced.add(q.name); }
@@ -934,7 +1128,7 @@ function rematch(g: GameState) {
 function manual(r: Rules, g: GameState, p: PlayerState, t: ManualTool, reason: string) {
   const cardTool = ["giveCard", "moveCard", "destroy", "drawExtra", "takeFromDiscard"].includes(t.kind);
   if (cardTool && (g.phase === "sell" && p.locked)) fail(() => L("Unlock your sale before moving cards.", "Déverrouillez votre vente avant de déplacer des cartes."));
-  if (cardTool && g.phase === "results") fail(() => L("Cards can't move while sales are being worked out.", "Les cartes ne peuvent pas bouger pendant le calcul des ventes."));
+  if (cardTool && (g.phase === "results" || g.phase === "actions")) fail(() => L("Cards can't move while sales are being worked out.", "Les cartes ne peuvent pas bouger pendant le calcul des ventes."));
   const why = () => L(` (manual: ${reason})`, ` (manuel : ${reason})`);
   const room = (q: PlayerState) => q.reserve.length < RESERVE_LIMIT;
   const drop = (q: PlayerState, uid: string) => { q.sale = q.sale.filter((n) => !walkSale([n]).some((w) => w.node.uid === uid)); };
@@ -1011,7 +1205,7 @@ function manual(r: Rules, g: GameState, p: PlayerState, t: ManualTool, reason: s
 
 export function view(r: Rules, g: GameState, seat: string, connected: string[] = []): PlayerView {
   const me = g.players[seat];
-  const showSales = g.phase === "results";
+  const showSales = g.phase === "results" || g.phase === "actions";
   let results: SellResult | null = null, resultsFr: SellResult | null = null;
   if (showSales) {
     try { results = computeResults(r, g); resultsFr = computeResults(r, g, "fr"); } catch { results = resultsFr = null; }
@@ -1030,6 +1224,7 @@ export function view(r: Rules, g: GameState, seat: string, connected: string[] =
     })),
     mine: structuredClone(me),
     results, resultsFr, sales, turns: g.turns, winners: g.winners, log: g.log, connected,
+    actionLevel: g.actionLevel ?? null, lostTreasures: g.lostTreasures ?? 0,
     offers: g.offers.filter((o) => o.turn === g.turn && (watching || o.from === seat || o.to === seat)).map((o): OfferView => ({
       ...o,
       // the receiver only learns how many face-down cards are offered, not which (spectators see everything)

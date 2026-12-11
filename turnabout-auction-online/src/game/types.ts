@@ -1,6 +1,7 @@
 import type { ManualEntry, SaleNode, SellResult } from "../engine/types.js";
 
-export type Phase = "lobby" | "draw" | "trade" | "sell" | "results" | "finished";
+/** The Sell phase is "sell" (Step 1: choose), "actions" (Step 2: priority actions) and "results" (Steps 3 and 4). */
+export type Phase = "lobby" | "draw" | "trade" | "sell" | "actions" | "results" | "finished";
 
 export interface CardInst {
   uid: string;
@@ -10,7 +11,8 @@ export interface CardInst {
 export interface CardHistory {
   obtainedTurn: number;
   byTrade: boolean;
-  revealedTurn?: number; // moved from reserve to display
+  revealedTurn?: number; // moved from reserve to display (by anyone's effect)
+  drawnTurn?: number; // drawn by this player (Golden Buddha); not set for a card received in a trade
 }
 
 export interface SaleFacts {
@@ -32,10 +34,17 @@ export interface PlayerState {
   sale: SaleNode[];
   facts: SaleFacts;
   locked: boolean;
-  /** Choices made in secret with the sale, before unveiling (Obsidian Dagger, Torch of the Last Day, Yin-Yang Medallion), by card uid. */
+  /** Unused since 0.4 (choices made before unveiling); kept so old saves load. */
   secret: Record<string, unknown>;
-  /** Choices made once the sales are unveiled (Eye of Ra, the order of your On unveiling effects, Lens of Ra ties, "of your choice"…). */
+  /** Step 3 choices once the sales are flipped (Lens of Ra ties, Victor's Crown, Spear of Mercy ties, "of your choice"…). */
   choices: Record<string, unknown>;
+  /** Step 2 answers to priority actions, by action key (`eye:<uid>`, or the acting card's uid), and the order they were done in. */
+  actions: Record<string, unknown>;
+  actionOrder: string[];
+  /** Torch of the Last Day: the 3 artefacts each Torch drew this turn (by Torch uid). */
+  torchDrawn: Record<string, string[]>;
+  /** What this player received in their latest trade this turn (card ids), for the Explorer's Golden Compass. */
+  lastReceived: string[] | null;
   manual: Record<string, ManualEntry>;
   confirmed: boolean;
   history: Record<string, CardHistory>;
@@ -54,7 +63,8 @@ export type Pending =
   | { id: string; kind: "place"; source: string; cards: CardInst[] } // source: id of the card that caused it. New cards: choose reserve or display for each
   | { id: string; kind: "keepOne"; source: string; cards: CardInst[] } // Omen Stone: keep 1 on display, destroy the rest
   | { id: string; kind: "revealOne"; source: string; by: string } // Spymaster's Mirror: reveal one of your reserve
-  | { id: string; kind: "destroy"; source: string; count: number }; // Necklace of Quetzalcoatl: destroy N from your hand
+  | { id: string; kind: "destroy"; source: string; count: number } // Necklace of Quetzalcoatl: destroy N from your hand
+  | { id: string; kind: "search"; source: string; set: string; options: string[] }; // Explorer's Golden Compass: pick a card id from the deck
 
 /** What one side of a trade hands over. Reserve cards go face down. */
 export interface OfferGive { display: string[]; reserve: string[]; gold: number }
@@ -169,6 +179,10 @@ export interface GameState {
   offerBlocks: Record<string, number>;
   /** Structured record of the game for analysis (see GameEvent). */
   events: GameEvent[];
+  /** Captain Kidd's Lost Treasures destroyed with their own ability since the start of the game (the separate pile). */
+  lostTreasures: number;
+  /** Sell phase, Step 2: the priority being resolved (3, 2, 1), or null. */
+  actionLevel: number | null;
 }
 
 export type ManualTool =
@@ -199,7 +213,9 @@ export type Action =
   | { type: "declineOffer"; id: string }
   | { type: "acceptOffer"; id: string }
   | { type: "ability"; uid: string; target?: string }
-  | { type: "resolve"; id: string; reserve?: string[]; uid?: string; uids?: string[] }
+  | { type: "resolve"; id: string; reserve?: string[]; uid?: string; uids?: string[]; card?: string }
+  /** Step 2 of the sell phase: answer one of your priority actions (`key` from your results' `actions`). */
+  | { type: "act"; key: string; answer: unknown }
   | { type: "rematch" }
   | { type: "spectate"; on: boolean };
 
@@ -218,10 +234,14 @@ export interface PlayerView {
   discard: CardInst[];
   players: PublicPlayer[];
   mine: PlayerState;
-  results: SellResult | null; // during "results"
+  results: SellResult | null; // during "actions" and "results"
   /** The same results with the explanations in French. */
   resultsFr: SellResult | null;
-  sales: Record<string, SaleNode[]> | null; // revealed sales, during "results"
+  sales: Record<string, SaleNode[]> | null; // revealed sales, during "actions" and "results"
+  /** Sell phase, Step 2: the priority being resolved (3, 2, 1), or null. */
+  actionLevel: number | null;
+  /** Captain Kidd's Lost Treasures destroyed with their ability so far (public pile). */
+  lostTreasures: number;
   turns: TurnRecord[];
   winners: string[];
   log: LogEntry[];

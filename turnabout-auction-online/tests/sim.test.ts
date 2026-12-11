@@ -62,8 +62,8 @@ describe("simulation", () => {
       expect(g.endHands).toHaveLength(4);
       for (const s of g.saleLog) expect(s.cards.length).toBeGreaterThan(0);
     }
-    const { found, missing } = findCards("temple bell, Spear of Mercy, nope", data.cards);
-    expect(found.map((c) => c.id)).toEqual(["temple_bell", "spear_of_mercy"]);
+    const { found, missing } = findCards("golden lotus, Spear of Mercy, nope", data.cards);
+    expect(found.map((c) => c.id)).toEqual(["golden_lotus", "spear_of_mercy"]);
     expect(missing).toEqual(["nope"]);
     const sold = games.flatMap((g) => g.saleLog.flatMap((s) => s.cards)).find((c) => !c.destroyed)!;
     const card = data.cards.find((c) => c.id === sold.card)!;

@@ -31,6 +31,13 @@ export function parseKeywords(raw: string): { keywords: Keyword[]; problems: str
   const problems: string[] = [];
   if (!raw.trim()) return { keywords, problems };
   for (const part of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+    const pr = part.match(/^Priorit(?:y|é)\s*([+\-−–])\s*(\d+)$/);
+    if (pr) {
+      const value = Number(pr[2]) * (pr[1] === "+" ? 1 : -1);
+      if (value === 0) problems.push(`"${part}": Priority can't be 0`);
+      else keywords.push({ kind: "Priority", value });
+      continue;
+    }
     const m = part.match(/^(Attachment|Container)\s*:\s*(.+)$/);
     if (!m) {
       problems.push(`unknown keyword "${part}"`);

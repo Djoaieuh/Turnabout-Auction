@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import type { Card } from "../cards/types.js";
 import { sell } from "../engine/sell.js";
 import type { PlayerResult, SellResult } from "../engine/types.js";
-import { cards, catalog, ChoiceControls, colour, eraName, setName, UnveilChoices, version } from "./shared.js";
+import { cards, catalog, ChoiceControls, CardText, colour, eraName, PriorityRibbon, setName, splitKeywords, UnveilChoices, version } from "./shared.js";
 import { inLang, setLabel, type Lang } from "../i18n.js";
 import { LangProvider, LangSwitch, useT } from "./i18n.js";
 import {
@@ -87,7 +87,7 @@ function NodeEditor({ node, how, player, state, result, update }: NodeProps) {
   const hasSecretScroll = items.some((n) => effectiveCard(n, player.sale, catalog).id === "secret_scroll");
   const others = state.players.filter((p) => p.id !== player.id);
   const text = lang === "fr" && card.fr.text ? card.fr.text : card.text;
-  const kw = lang === "fr" && card.fr.keyword ? card.fr.keyword : card.keywordRaw;
+  const { priority, rest: kw } = splitKeywords(card, lang);
 
   return (
     <div className={`node ${how ?? ""}`}>
@@ -100,20 +100,13 @@ function NodeEditor({ node, how, player, state, result, update }: NodeProps) {
         <span className="value">{units.length ? `→ ${units.reduce((s, u) => s + u.value, 0)}` : ""}</span>
         <button className="x" title={t("Remove", "Retirer")} onClick={() => setNode(() => null)}>×</button>
       </div>
+      {priority && <PriorityRibbon value={priority.value} label={priority.label} />}
       {kw && <div className="kw">{kw}</div>}
-      <div className="text">{text}</div>
+      <div className="text"><CardText text={text} /></div>
 
       <div className="controls">
-        {printed.id === "convincing_forgery" && (
-          <label>{t("Copies", "Copie")}{" "}
-            <select value={node.copies ?? ""} onChange={(e) => setNode((n) => ({ ...n, copies: e.target.value || undefined }))}>
-              <option value="">{t("choose…", "choisir…")}</option>
-              {items.filter((x) => x.uid !== node.uid && x.card !== "convincing_forgery").map((x) => <option key={x.uid} value={x.uid}>{itemName(x.uid)}</option>)}
-            </select>
-          </label>
-        )}
         {card.id === "hermess_sandals" && <Check label={t("Obtained this turn", "Obtenu ce tour-ci")} checked={!!node.flags.obtainedThisTurn} onChange={(v) => setFlag("obtainedThisTurn", v)} />}
-        {card.id === "exotic_vase" && <Check label={t("Obtained by trade", "Obtenu par échange")} checked={!!node.flags.obtainedByTrade} onChange={(v) => setFlag("obtainedByTrade", v)} />}
+        {card.id === "golden_buddha" && <Check label={t("Drawn this turn by this player", "Pioché ce tour-ci par ce joueur")} checked={!!node.flags.drawnThisTurn} onChange={(v) => setFlag("drawnThisTurn", v)} />}
         {(card.id === "shinobi_mask" || hasSecretScroll) && <Check label={t("Revealed this turn", "Révélé ce tour-ci")} checked={!!node.flags.revealedThisTurn} onChange={(v) => setFlag("revealedThisTurn", v)} />}
 
         <ChoiceControls
@@ -128,7 +121,7 @@ function NodeEditor({ node, how, player, state, result, update }: NodeProps) {
         {containerSize(card) > node.stored.length && (
           <CardPicker lang={lang} placeholder={t(`+ store inside (${node.stored.length}/${containerSize(card)})`, `+ stocker dedans (${node.stored.length}/${containerSize(card)})`)} filter={(c) => containerSize(c) === 0} onPick={(id) => setNode((n) => ({ ...n, stored: [...n.stored, newNode(id)] }))} />
         )}
-        {node.attached.length === 0 && <CardPicker lang={lang} placeholder={t("+ attach", "+ attacher")} filter={(c) => canAttachTo(c, card)} onPick={(id) => setNode((n) => ({ ...n, attached: [...n.attached, newNode(id)] }))} />}
+        {node.attached.length === 0 && <CardPicker lang={lang} placeholder={t("+ attach", "+ attacher")} filter={(c) => canAttachTo(c, card, how === "stored" && walk(player.sale).some((w) => w.node.uid === node.uid && w.parent?.card === "imperial_war_wagon"))} onPick={(id) => setNode((n) => ({ ...n, attached: [...n.attached, newNode(id)] }))} />}
       </div>
 
       {manual && (
@@ -198,7 +191,6 @@ function PlayerPanel({ player, state, result, all, update, remove }: {
         <div className="facts">
           <Num label={t("Gold at the reveal", "Or au moment de la révélation")} value={player.gold} onChange={(v) => update((p) => ({ ...p, gold: v }))} />
           <Num label={t("Trades taken part in", "Échanges auxquels il a participé")} value={player.trades} onChange={(v) => update((p) => ({ ...p, trades: v }))} />
-          <Num label={t("Map Pieces sold on earlier turns", "Morceaux de la Carte du Capitaine Kidd vendus aux tours précédents")} value={player.mapPartsSoldBefore} onChange={(v) => update((p) => ({ ...p, mapPartsSoldBefore: v }))} />
           <Num label={t("Own cards destroyed earlier", "Ses cartes détruites plus tôt")} value={player.destroyedBefore} onChange={(v) => update((p) => ({ ...p, destroyedBefore: v }))} />
           <Check label={t("Took part in the first trade", "A participé au premier échange")} checked={player.firstTrade} onChange={(v) => update((p) => ({ ...p, firstTrade: v }))} />
           {others.length > 0 && (
@@ -275,6 +267,9 @@ function App() {
             <select value={state.turn} onChange={(e) => setState((s) => ({ ...s, turn: Number(e.target.value) }))}>
               {[1, 2, 3, 4, 5].map((k) => <option key={k} value={k}>{k}{k === 5 ? t(" (last)", " (dernier)") : ""}</option>)}
             </select>
+          </label>
+          <label>{t("Lost Treasures destroyed so far", "Trésors Perdus détruits jusqu'ici")}{" "}
+            <input type="number" min={0} style={{ width: "4em" }} value={state.lostTreasures ?? 0} onChange={(e) => setState((s) => ({ ...s, lostTreasures: Math.max(0, Number(e.target.value) || 0) }))} />
           </label>
           <LangSwitch />
           <button onClick={() => { navigator.clipboard?.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>{copied ? t("Link copied", "Lien copié") : t("Copy link to this sale", "Copier le lien de cette vente")}</button>

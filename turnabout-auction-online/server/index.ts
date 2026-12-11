@@ -33,7 +33,7 @@ const sockets = new Map<string, Set<{ ws: WebSocket; seat: string }>>();
 const storage = openStorage(GAMES_DIR);
 for (const saved of await storage.loadAll()) {
   try {
-    const g = upgrade(saved);
+    const g = upgrade(saved, rules);
     games.set(g.id, g);
   } catch (e) {
     console.error(`Could not load game ${(saved as { id?: string }).id ?? "?"}:`, e);

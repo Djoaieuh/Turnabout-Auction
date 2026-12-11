@@ -2,7 +2,6 @@
 import cardData from "../../data/cards.json" with { type: "json" };
 import type { Card } from "../cards/types.js";
 import { ERA_FR, SET_FR } from "../i18n.js";
-import { ON_UNVEILING } from "../engine/handlers.js";
 import type { SaleNode } from "../engine/types.js";
 import { effectiveCard, walkSale } from "../game/validate.js";
 
@@ -16,7 +15,7 @@ export const version = cardData.version as string | null;
 // Sampled from Joe's card renders
 const SET_COLOURS: Record<string, string> = {
   Cleopatra: "#b9862d", "Mummy's Curse": "#5f4b88", "God of the Sun": "#c97020",
-  "Captain Kidd's Treasure": "#9a5d26", "Black Market": "#314858", "Royal Trading Company": "#267d75",
+  "Captain Kidd's Treasure": "#9a5d26", "Black Market": "#314858", "Seven Seas": "#267d75", "Royal Trading Company": "#267d75",
   "The Arts": "#417d5b", "Olympic Games": "#a9502e", "Greek Marketplace": "#7e8535",
   Ninja: "#413a5b", Samurai: "#9f3b43", Monk: "#cd7c2a",
   "Hunger of the Gods": "#902a25", "The Final Eclipse": "#4f3c69", "Curse of the Serpent": "#337f61",
@@ -36,13 +35,36 @@ export const nameOf = (id: string, lang: Lang) => {
   return c ? cardName(c, lang) : id;
 };
 
+/** "Priority +2" / "Priorité −1" from a card's keyword field, and the other keywords without it. */
+export function splitKeywords(c: Card, lang: Lang): { priority: { value: number; label: string } | null; rest: string } {
+  const parts = cardKeyword(c, lang).split(",").map((x) => x.trim()).filter(Boolean);
+  const k = c.keywords.find((x) => x.kind === "Priority");
+  const isPri = (x: string) => /^Priorit(?:y|é)\s*[+\-−–]/.test(x);
+  return { priority: k && k.kind === "Priority" ? { value: k.value, label: parts.find(isPri) ?? `Priority ${k.value > 0 ? "+" : "−"}${Math.abs(k.value)}` } : null, rest: parts.filter((x) => !isPri(x)).join(", ") };
+}
+
+/** The Priority keyword as its own ribbon: an upward arrow per point for +X, downward for −X. */
+export function PriorityRibbon({ value, label, className = "pri-ribbon" }: { value: number; label: string; className?: string }) {
+  return <div className={`${className} ${value > 0 ? "up" : "down"}`}><span className="pri-arrows" aria-hidden>{(value > 0 ? "▲" : "▼").repeat(Math.min(3, Math.abs(value)))}</span> {label}</div>;
+}
+
+/** Card text: *italics* as written in the vault, and only "Next turn" in bold. */
+export function CardText({ text }: { text: string }) {
+  const parts = text.split(/(\*[^*]+\*)/g);
+  return <>{parts.map((x, k) => {
+    if (x.startsWith("*") && x.endsWith("*") && x.length > 2) return <em key={k}>{x.slice(1, -1)}</em>;
+    const m = x.match(/^(.*?)(Next turn|Au prochain tour)(.*)$/s);
+    return m ? <span key={k}>{m[1]}<b>{m[2]}</b>{m[3]}</span> : <span key={k}>{x}</span>;
+  })}</>;
+}
+
 /** A card as it appears on the table. */
 export function CardFace({ id, lang, small, children, selected, onClick, note }: {
   id: string; lang: Lang; small?: boolean; children?: React.ReactNode; selected?: boolean; onClick?: () => void; note?: string;
 }) {
   const c = catalog.get(id);
   if (!c) return null;
-  const kw = cardKeyword(c, lang);
+  const { priority, rest: kw } = splitKeywords(c, lang);
   return (
     <div className={`cardface ${small ? "small" : ""} ${selected ? "selected" : ""} ${onClick ? "clickable" : ""}`} onClick={onClick} title={small ? cardText(c, lang) : undefined}>
       <div className="cf-head" style={{ background: colour(c) }}>
@@ -51,8 +73,9 @@ export function CardFace({ id, lang, small, children, selected, onClick, note }:
       </div>
       <div className="cf-body">
         <div className="cf-name">{cardName(c, lang)}</div>
+        {priority && <PriorityRibbon value={priority.value} label={priority.label} />}
         {kw && <div className="cf-kw" style={{ background: colour(c) }}>{kw}</div>}
-        {!small && <div className="cf-text">{cardText(c, lang)}</div>}
+        {!small && <div className="cf-text"><CardText text={cardText(c, lang)} /></div>}
         {note && <div className="cf-note">{note}</div>}
         {children && <div className="cf-actions">{children}</div>}
       </div>
@@ -87,25 +110,28 @@ export function ChoiceControls({ cardId, uid, items, kept, sets, others, choice,
           </select>
         </label>
       );
-    case "obsidian_dagger":
-      return (
-        <label>{t("Sets aside to destroy", "Met de côté pour détruire")}{" "}
-          <select value={str} onChange={(e) => setChoice(e.target.value || undefined)}>
-            <option value="">{t("nothing", "rien")}</option>
-            {kept.map((k) => <option key={k.uid} value={k.uid}>{k.label}</option>)}
-          </select>
-        </label>
-      );
     case "torch_of_the_last_day":
+    case "sacrificial_bowl": {
+      const max = cardId === "torch_of_the_last_day" ? 3 : 2;
       return kept.length ? (
-        <span>{t("Sets aside to destroy (up to 3):", "Met de côté pour détruire (3 max.) :")}{" "}
+        <span>{cardId === "torch_of_the_last_day" ? t("Destroys (of the 3 it drew):", "Détruit (parmi les 3 piochés) :") : t("Destroys from the hand (up to 2):", "Détruit dans la main (2 max.) :")}{" "}
           {kept.map((k) => (
             <label key={k.uid} className="check">
-              <input type="checkbox" checked={arr.includes(k.uid)} onChange={(e) => setChoice(e.target.checked ? [...arr, k.uid].slice(0, 3) : arr.filter((u) => u !== k.uid))} /> {k.label}
+              <input type="checkbox" checked={arr.includes(k.uid)} onChange={(e) => setChoice(e.target.checked ? [...arr, k.uid].slice(0, max) : arr.filter((u) => u !== k.uid))} /> {k.label}
             </label>
           ))}
         </span>
       ) : null;
+    }
+    case "sacred_prayer_beads":
+      return (
+        <label>{t("Shuffles back into the deck", "Remet dans la pioche")}{" "}
+          <select value={str} onChange={(e) => setChoice(e.target.value || undefined)}>
+            <option value="">{t("choose…", "choisir…")}</option>
+            {kept.map((k) => <option key={k.uid} value={k.uid}>{k.label}</option>)}
+          </select>
+        </label>
+      );
     case "yin_yang_medallion":
       return (
         <label>{t("Swap base values of", "Échanger les valeurs de base de")}{" "}
@@ -121,15 +147,6 @@ export function ChoiceControls({ cardId, uid, items, kept, sets, others, choice,
           ))}
         </label>
       );
-    case "rearguard_banner":
-      return (
-        <label>{t("If tied, most is", "En cas d'égalité, la plus vendue est")}{" "}
-          <select value={str} onChange={(e) => setChoice(e.target.value || undefined)}>
-            <option value="">{t("first Set", "première collection")}</option>
-            {sets.map((s) => <option key={s} value={s}>{setL(s)}</option>)}
-          </select>
-        </label>
-      );
     case "spear_of_mercy":
       return others.length > 1 ? (
         <label>{t("If others tie for least gold, pay", "Si d'autres sont à égalité avec le moins d'or, payer")}{" "}
@@ -139,32 +156,23 @@ export function ChoiceControls({ cardId, uid, items, kept, sets, others, choice,
           </select>
         </label>
       ) : null;
-    case "merchants_globe":
-      return (
-        <span>{t("Double:", "Doubler :")}{" "}
-          {sets.map((s) => (
-            <select key={s} value={rec[s] ?? ""} onChange={(e) => setChoice({ ...rec, [s]: e.target.value })}>
-              <option value="">{t(`${s}: first`, `${setL(s)} : le premier`)}</option>
-              {items.filter((x) => x.set === s).map((x) => <option key={x.uid} value={x.uid}>{x.label}</option>)}
-            </select>
-          ))}
-        </span>
-      );
     default:
       return null;
   }
 }
 
-/** Cards with an "of your choice" made once the sales are unveiled (Step 3). Choices made before unveiling: SECRET_CHOICE. */
-export const HAS_CHOICE = new Set(["cleopatras_pearls", "victors_crown", "rearguard_banner", "spear_of_mercy", "merchants_globe"]);
+/** Cards with an "of your choice" made in Step 3, the sale (Step 2 priority actions are asked one by one at the table). */
+export const HAS_CHOICE = new Set(["victors_crown", "spear_of_mercy"]);
+/** Cards whose Step 2 priority action the calculator asks for with the card (the table asks them in Step 2). */
+export const PRIORITY_CHOICE = new Set(["cleopatras_pearls", "torch_of_the_last_day", "sacrificial_bowl", "sacred_prayer_beads", "yin_yang_medallion"]);
 
 /**
- * Choices made once the sales are unveiled that aren't tied to one of your own cards: what you destroy for each Eye of Ra
- * on the table, which of your tied artefacts each Lens of Ra doubles, and the order of your own On unveiling effects.
- * `myUnits` are your sale's units as last worked out (after base value changes and the Eye of Ra).
+ * Choices once the sales are flipped that aren't tied to one of your own cards: what you destroy for each Eye of Ra on the
+ * table (`withEye`: the calculator asks it here; the table asks it in Step 2), and which of your tied artefacts each Lens
+ * of Ra doubles. `myUnits` are your sale's units as last worked out (after base value changes and the Eye of Ra).
  */
-export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, lang }: {
-  sales: { owner: string; sale: SaleNode[] }[]; mine: SaleNode[]; myUnits: { uid: string; name: string; base: number }[];
+export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, lang, withEye = true }: {
+  sales: { owner: string; sale: SaleNode[] }[]; mine: SaleNode[]; myUnits: { uid: string; name: string; base: number }[]; withEye?: boolean;
   /** uids of sold artefacts destroyed during the sale (a destroyed Lens of Ra asks nothing) */
   gone: Set<string>;
   choices: Record<string, unknown>; setChoice: (key: string, v: unknown) => void; lang: Lang;
@@ -180,17 +188,8 @@ export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, 
   };
   const named = items.map((x) => ({ uid: x.uid, name: nameOf(x.id, lang) }));
   const itemLabel = (uid: string) => label(uid, named.find((x) => x.uid === uid)!.name, named);
-  const eyes = on("eye_of_ra");
-  const low = Math.min(...myUnits.map((u) => u.base)); // Lens of Ra doubles the lowest base value
-  const tied = myUnits.filter((u) => u.base === low);
-  const lenses = tied.length > 1 ? on("lens_of_ra").filter((l) => !gone.has(l.uid)) : [];
-  const own = items.filter((x) => ON_UNVEILING.has(x.id));
-  const order = [...own].sort((a, b) => {
-    const o = (choices.unveilOrder as string[] | undefined) ?? [];
-    const r = (x: { uid: string }) => (o.includes(x.uid) ? o.indexOf(x.uid) : o.length + own.indexOf(x as (typeof own)[number]));
-    return r(a) - r(b);
-  });
-  const move = (k: number) => { const next = order.map((x) => x.uid); [next[k - 1], next[k]] = [next[k], next[k - 1]]; setChoice("unveilOrder", next); };
+  const eyes = withEye ? on("eye_of_ra") : [];
+  const lenses = on("lens_of_ra").filter((l) => !gone.has(l.uid)).map((l) => ({ ...l, tied: lensTies(myUnits, l.uid) })).filter((l) => l.tied.length > 1);
   return (
     <>
       {eyes.map((e) => (
@@ -201,19 +200,12 @@ export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, 
           </select>
         </div>
       ))}
-      {own.length > 1 && (
-        <div className="choice"><b>{t("On unveiling, in this order", "Au dévoilement, dans cet ordre")}</b>
-          <ol className="order">{order.map((x, k) => (
-            <li key={x.uid}>{itemLabel(x.uid)} {k > 0 && <button type="button" className="mini" onClick={() => move(k)} title={t("Move up", "Monter")}>↑</button>}</li>
-          ))}</ol>
-        </div>
-      )}
       {lenses.map((l) => (
         <div key={l.uid} className="choice"><b>{nameOf("lens_of_ra", lang)} ({l.owner})</b>{" "}
           <label>{t("Tie for the lowest base value: double", "Égalité pour la plus basse valeur de base : doubler")}{" "}
             <select value={(choices[`lens:${l.uid}`] as string) ?? ""} onChange={(ev) => setChoice(`lens:${l.uid}`, ev.target.value || undefined)}>
               <option value="">{t("the first", "le premier")}</option>
-              {tied.map((u) => <option key={u.uid} value={u.uid}>{named.some((x) => x.uid === u.uid) ? itemLabel(u.uid) : u.name}</option>)}
+              {l.tied.map((u) => <option key={u.uid} value={u.uid}>{named.some((x) => x.uid === u.uid) ? itemLabel(u.uid) : u.name}</option>)}
             </select>
           </label>
         </div>
@@ -221,11 +213,15 @@ export function UnveilChoices({ sales, mine, myUnits, gone, choices, setChoice, 
     </>
   );
 }
-/** Whether UnveilChoices has anything to ask. */
-export function hasUnveilChoices(sales: { sale: SaleNode[] }[], mine: SaleNode[], myUnits: { base: number }[], gone: Set<string>) {
-  const items = walkSale(mine).map((w) => effectiveCard(w.node, mine, catalog).id);
-  if (!items.length) return false;
-  const anywhere = (id: string) => sales.some((s) => walkSale(s.sale).some((w) => effectiveCard(w.node, s.sale, catalog).id === id && (id === "eye_of_ra" || !gone.has(w.node.uid))));
-  const low = Math.min(...myUnits.map((u) => u.base)); // Lens of Ra doubles the lowest base value
-  return anywhere("eye_of_ra") || items.filter((id) => ON_UNVEILING.has(id)).length > 1 || (anywhere("lens_of_ra") && myUnits.filter((u) => u.base === low).length > 1);
+/** The units a Lens of Ra could double in your sale when several tie for the lowest base value (never the Lens itself). */
+function lensTies<U extends { uid: string; base: number }>(myUnits: U[], lensUid: string): U[] {
+  const units = myUnits.filter((u) => u.uid.split("#")[0] !== lensUid);
+  const low = Math.min(...units.map((u) => u.base));
+  return units.filter((u) => u.base === low);
+}
+
+/** Whether UnveilChoices has anything to ask in Step 3 (a Lens of Ra tie). */
+export function hasUnveilChoices(sales: { sale: SaleNode[] }[], mine: SaleNode[], myUnits: { uid: string; base: number }[], gone: Set<string>) {
+  if (!walkSale(mine).length) return false;
+  return sales.some((s) => walkSale(s.sale).some((w) => effectiveCard(w.node, s.sale, catalog).id === "lens_of_ra" && !gone.has(w.node.uid) && lensTies(myUnits, w.node.uid).length > 1));
 }

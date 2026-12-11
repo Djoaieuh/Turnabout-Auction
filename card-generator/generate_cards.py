@@ -38,6 +38,7 @@ NAME_TOP_GAP, NAME_RIGHT_PAD, NAME_SIZE, NAME_LH = 12, 72, 16.5, 1.15
 BODY_GAP = 10                # between name and ribbons/text
 RIBBON_SIZE, RIBBON_PAD_L, RIBBON_PAD_R, RIBBON_PAD_V, RIBBON_NOTCH, RIBBON_GAP = 10.5, 9, 16, 2, 7, 4
 TEXT_SIZE, TEXT_LH, TEXT_MIN = 12.5, 1.35, 9.5
+PRIORITY_TINT, PRIORITY_INK_DARKEN, PRIORITY_ICON_W = 0.80, 0.25, 13   # priority ribbon: pale set colour, dark text
 LABEL_SIZE = 9                # era name in the cap, set name under the emblem
 BOTTOM_PAD = 12
 INK, TEXT_INK, WHITE = "#1B1B1B", "#2A2A2A", "#FFFFFF"
@@ -247,10 +248,30 @@ def draw_spaced(draw, xy, txt, f, fill, spacing=0.0):
 
 # Timing labels that open a sentence ("On unveiling:", "Next turn, at the end of the draw phase:"...).
 # Everything from the label up to its colon is drawn in bold.
-TIMING_LABELS = ["Before unveiling", "On unveiling", "After the sale", "Next turn",
-                 "Avant le dévoilement", "Au dévoilement", "Après la vente", "Au prochain tour"]
+TIMING_LABELS = ["Next turn", "Au prochain tour"]   # bolded at the start of a sentence ("After the sale" cards show a priority ribbon instead)
 TIMING_RE = re.compile(r"(^|(?<=[.!?] ))((?:" + "|".join(map(re.escape, TIMING_LABELS)) + r")[^.:]*:)")
 BOLD = "\x01"  # marks the start and end of a bold part
+
+
+PRIORITY_RE = re.compile(r"^Priorit(?:y|é) [+\-−]\d+$")   # a "Priority +2" keyword gets its own ribbon style
+
+
+def mix(hex_color, other, t):
+    """Blend two #RRGGBB colours: t=0 gives hex_color, t=1 gives other."""
+    a = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(other[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02X}" for x, y in zip(a, b))
+
+
+def draw_chevrons(d, x, y, h, s, color, down=False):
+    """Two stacked chevrons: the priority icon. Up for positive priorities (during the sale),
+    down for negative ones (after the sale)."""
+    w = h * 0.8
+    for k in (0, 0.42):
+        yy = y + k * h
+        tip, ends = (yy + h * 0.45, yy) if down else (yy, yy + h * 0.45)
+        d.line([(x * s, ends * s), ((x + w / 2) * s, tip * s), ((x + w) * s, ends * s)],
+               fill=color, width=max(1, round(1.8 * s)), joint="curve")
 
 
 def mark_timing(txt):
@@ -536,17 +557,25 @@ def render_card(card, lang, styles, scale):
     y += text_box(d, name, PAD * s, y * s, (CARD_W - PAD - NAME_RIGHT_PAD) * s, f, NAME_SIZE * s, NAME_LH, rgba(INK)) / s
     y = max(y, COIN_TOP + COIN_D - 6) + BODY_GAP
 
-    # keyword ribbons, one per keyword
-    if kw:
+    # keyword ribbons: the priority first (light tint of the set colour, chevron icon), then the others
+    kws = [k.strip() for k in kw.split(",") if k.strip()]
+    ribbons = [("priority", k) for k in kws if PRIORITY_RE.match(k)] + [("keyword", k) for k in kws if not PRIORITY_RE.match(k)]
+    if ribbons:
         f = font("semibold", RIBBON_SIZE * s)
         asc, desc = f.getmetrics()
         rh = (asc + desc) / s + 2 * RIBBON_PAD_V
-        for k in [p.strip() for p in kw.split(",") if p.strip()]:
-            rw = f.getlength(k) / s + RIBBON_PAD_L + RIBBON_PAD_R
+        for kind, k in ribbons:
+            is_prio = kind == "priority"
+            fk = font("bold", RIBBON_SIZE * s) if is_prio else f
+            icon_w = PRIORITY_ICON_W if is_prio else 0
+            rw = fk.getlength(k) / s + RIBBON_PAD_L + RIBBON_PAD_R + icon_w
             x0, y0 = PAD, y
             poly = [(x0, y0), (x0 + rw, y0), (x0 + rw - RIBBON_NOTCH, y0 + rh / 2), (x0 + rw, y0 + rh), (x0, y0 + rh)]
-            d.polygon([(px * s, py * s) for px, py in poly], fill=rgba(col))
-            d.text(((x0 + RIBBON_PAD_L) * s, (y0 + RIBBON_PAD_V) * s), k, font=f, fill=rgba(WHITE))
+            fill, ink = (mix(col, WHITE, PRIORITY_TINT), mix(col, "#000000", PRIORITY_INK_DARKEN)) if is_prio else (col, WHITE)
+            d.polygon([(px * s, py * s) for px, py in poly], fill=rgba(fill))
+            if is_prio:
+                draw_chevrons(d, x0 + 7, y0 + 3.6, rh - 7, s, rgba(ink), down=bool(re.search(r"[\-−]\d", k)))
+            d.text(((x0 + RIBBON_PAD_L + icon_w) * s, (y0 + RIBBON_PAD_V) * s), k, font=fk, fill=rgba(ink))
             y += rh + RIBBON_GAP
 
     # card text, shrunk if it would not fit

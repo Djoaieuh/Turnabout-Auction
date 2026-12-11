@@ -25,6 +25,23 @@ function threePlayers(): { r: Rules; g: GameState } {
 const seats = ["p1", "p2", "p3"];
 const placeAll = (r: Rules, g: GameState) => { for (const s of seats) act(r, g, s, { type: "place", reserve: [] }); };
 const doneAll = (r: Rules, g: GameState) => { for (const s of seats) act(r, g, s, { type: "doneTrading", done: true }); };
+/** Sell phase, Step 2: everyone answers their priority actions with a simple legal answer, one priority at a time. */
+const actAll = (r: Rules, g: GameState) => {
+  for (let k = 0; k < 30 && g.phase === "actions"; k++) {
+    for (const s of seats) {
+      const v = view(r, g, s);
+      const mine = v.results!.players.find((x) => x.id === s)!;
+      for (const x of mine.actions.filter((y) => !y.done && y.priority === v.actionLevel)) {
+        if (g.phase !== "actions" || g.actionLevel !== x.priority) break;
+        const sold = new Set(mine.units.map((u) => u.uid.split("#")[0]));
+        const held = [...g.players[s].reserve, ...g.players[s].display].filter((c) => !sold.has(c.uid));
+        const answer = x.kind === "eye" || x.kind === "pearls" ? [...sold].find((u) => !Object.values(g.players[s].actions).includes(u))
+          : x.kind === "beads" ? held[0]?.uid : x.kind === "yinyang" ? null : [];
+        act(r, g, s, { type: "act", key: x.key, answer });
+      }
+    }
+  }
+};
 
 describe("lobby and setup", () => {
   it("needs players + 1 Eras and at least 3 players", () => {
@@ -151,7 +168,8 @@ describe("selling", () => {
         // sell everything from the biggest Set in hand (always a legal sale, ignoring Forgeries)
         const bySet = new Map<string, { uid: string; card: string }[]>();
         for (const c of [...p.reserve, ...p.display]) {
-          if (c.card === "convincing_forgery") continue;
+          if (c.card === "captains_trophy_chest") continue; // only sold with 3 Eras inside
+
           const set = cards.find((x) => x.id === c.card)!.set;
           bySet.set(set, [...(bySet.get(set) ?? []), { uid: c.uid, card: c.card }]);
         }
@@ -159,6 +177,7 @@ describe("selling", () => {
         act(r, g, s, { type: "setSale", sale: best, facts: { firstTrade: false, tradedWith: [], trades: 0 } });
         act(r, g, s, { type: "lock", locked: true });
       }
+      actAll(r, g);
       expect(g.phase).toBe("results");
       const before = Object.fromEntries(seats.map((s) => [s, g.players[s].gold]));
       const v = view(r, g, "p1");
@@ -175,24 +194,29 @@ describe("selling", () => {
     expect(g.winners).toEqual(seats.filter((s) => g.players[s].gold === best));
   });
 
-  it("Map Pieces sold on earlier turns count on later turns", () => {
+  it("Captain Kidd's Lost Treasure: destroyed with its ability it goes on a shared pile that every sold one counts", () => {
     const { r, g } = threePlayers();
-    g.players.p1.mapPartsSold = 0;
     placeAll(r, g);
+    const lt = g.deck.filter((c) => c.card === "captain_kidds_lost_treasure").slice(0, 3);
+    g.deck = g.deck.filter((c) => !lt.includes(c));
+    g.players.p1.display.push(lt[0]);
+    g.players.p2.display.push(lt[1]);
+    g.players.p3.display.push(lt[2]);
+    act(r, g, "p1", { type: "ability", uid: lt[0].uid });
+    act(r, g, "p2", { type: "ability", uid: lt[1].uid });
+    expect(g.lostTreasures).toBe(2);
+    expect(g.players.p1.pending[0]).toMatchObject({ kind: "place", source: "captain_kidds_lost_treasure" });
+    expect((g.players.p1.pending[0] as { cards: unknown[] }).cards).toHaveLength(2);
+    for (const s of ["p1", "p2"]) act(r, g, s, { type: "resolve", id: g.players[s].pending[0].id, reserve: [] });
     doneAll(r, g);
-    // give p1 two Map Parts from the deck by hand, sell them, confirm
-    const maps = g.deck.filter((c) => c.card === "captain_kidds_map_piece").slice(0, 2);
-    g.deck = g.deck.filter((c) => !maps.includes(c));
-    g.players.p1.display.push(...maps);
-    act(r, g, "p1", { type: "setSale", sale: maps.map((m) => ({ uid: m.uid, card: m.card })), facts: { firstTrade: false, tradedWith: [], trades: 0 } });
+    act(r, g, "p3", { type: "setSale", sale: [{ uid: lt[2].uid, card: lt[2].card }] });
     for (const s of seats) act(r, g, s, { type: "lock", locked: true });
-    expect(view(r, g, "p1").results!.players[0].saleTotal).toBe(80 + 80); // each counts the other one in the same sale
-    for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
-    expect(g.players.p1.mapPartsSold).toBe(2);
+    actAll(r, g);
+    expect(view(r, g, "p3").results!.players.find((x) => x.id === "p3")!.saleTotal).toBe(40 + 2 * 40); // the other players' count too
   });
 });
 
-describe("0.2: choices before and on unveiling", () => {
+describe("0.4: the Sell phase steps and priority actions", () => {
   const facts = { firstTrade: false, tradedWith: [], trades: 0 };
   /** Moves the first copy of each card id from the deck to the player's display. */
   const take = (g: GameState, seat: string, ...ids: string[]) => ids.map((id) => {
@@ -204,53 +228,140 @@ describe("0.2: choices before and on unveiling", () => {
   /** A game in its selling phase. */
   const start = () => { const { r, g } = threePlayers(); placeAll(r, g); doneAll(r, g); return { r, g }; };
 
-  it("the Obsidian Dagger's artefact is chosen secretly with the sale, set aside and destroyed", () => {
+  it("Sacrificial Bowl (Priority +1): chosen from the hand once the sales are flipped, destroyed at the sale", () => {
     const { r, g } = start();
-    const [dagger, lyre] = take(g, "p1", "obsidian_dagger", "lyre_of_apollo");
-    act(r, g, "p1", { type: "setSale", sale: [{ uid: dagger.uid, card: dagger.card }], facts, secret: { [dagger.uid]: dagger.uid } });
-    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/from your hand that you aren't selling/);
-    act(r, g, "p1", { type: "setSale", sale: [{ uid: dagger.uid, card: dagger.card }], facts, secret: { [dagger.uid]: lyre.uid } });
-    expect(view(r, g, "p2").mine.secret).toEqual({}); // only the seller sees it
+    const [bowl, lyre, flute] = take(g, "p1", "sacrificial_bowl", "lyre_of_apollo", "pans_flute");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: bowl.uid, card: bowl.card }] });
     for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    expect([g.phase, g.actionLevel]).toEqual(["actions", 1]);
+    expect(view(r, g, "p2").sales!.p1).toEqual([{ uid: bowl.uid, card: bowl.card }]); // flipped: everyone sees it
+    expect(() => act(r, g, "p2", { type: "act", key: bowl.uid, answer: [] })).toThrow(/nothing to answer/);
+    expect(() => act(r, g, "p1", { type: "act", key: bowl.uid, answer: [bowl.uid] })).toThrow(/from your hand/);
+    act(r, g, "p1", { type: "act", key: bowl.uid, answer: [lyre.uid, flute.uid] });
+    expect(g.phase).toBe("results");
     const mine = view(r, g, "p1").results!.players.find((p) => p.id === "p1")!;
-    expect(mine.destroyed).toMatchObject([{ uid: lyre.uid, from: "setAside", by: "Obsidian Dagger" }]);
-    expect(mine.units[0].value).toBe(50);
+    expect(mine.units[0].value).toBe((30 + 60) * 2); // both from The Arts
     for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
-    expect([...g.players.p1.reserve, ...g.players.p1.display].some((c) => c.uid === lyre.uid)).toBe(false);
-    expect(g.discard.some((c) => c.uid === lyre.uid)).toBe(true);
+    expect(g.discard.some((c) => c.uid === lyre.uid) && g.discard.some((c) => c.uid === flute.uid)).toBe(true);
   });
-  it("Torch of the Last Day can only set cards aside on the last turn", () => {
+  it("priorities go highest first: the Eye of Ra (+3) is answered before the Pearls and the Beads (+1); each player orders their own", () => {
     const { r, g } = start();
-    const [torch, lyre] = take(g, "p1", "torch_of_the_last_day", "lyre_of_apollo");
-    act(r, g, "p1", { type: "setSale", sale: [{ uid: torch.uid, card: torch.card }], facts, secret: { [torch.uid]: [lyre.uid] } });
-    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/only works on the last turn/);
+    const [eye, pearls, mask, beads, shinobi, lyre] = take(g, "p1", "eye_of_ra", "cleopatras_pearls", "golden_scarab", "sacred_prayer_beads", "shinobi_mask", "lyre_of_apollo");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: eye.uid, card: eye.card }, { uid: pearls.uid, card: pearls.card }, { uid: mask.uid, card: mask.card }] });
+    act(r, g, "p2", { type: "setSale", sale: [] });
+    g.players.p2.display.push(beads, shinobi);
+    g.players.p1.display.splice(g.players.p1.display.indexOf(beads), 1);
+    g.players.p1.display.splice(g.players.p1.display.indexOf(shinobi), 1);
+    act(r, g, "p2", { type: "setSale", sale: [{ uid: shinobi.uid, card: shinobi.card, attached: [{ uid: beads.uid, card: beads.card }] }] });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    expect(g.actionLevel).toBe(3);
+    expect(() => act(r, g, "p1", { type: "act", key: pearls.uid, answer: mask.uid })).toThrow(); // the +3 actions come first
+    act(r, g, "p1", { type: "act", key: `eye:${eye.uid}`, answer: eye.uid });
+    expect(g.actionLevel).toBe(3); // p2 hasn't answered the Eye yet
+    act(r, g, "p2", { type: "act", key: `eye:${eye.uid}`, answer: beads.uid });
+    expect(g.actionLevel).toBe(1);
+    // p2's Beads were destroyed by the Eye: only p1's Pearls are left
+    expect(view(r, g, "p2").results!.players.find((x) => x.id === "p2")!.actions.filter((x) => !x.done)).toEqual([]);
+    act(r, g, "p1", { type: "act", key: pearls.uid, answer: mask.uid });
+    expect(g.phase).toBe("results");
+    expect(g.players.p1.actionOrder).toEqual([`eye:${eye.uid}`, pearls.uid]);
+    void lyre;
+  });
+  it("Torch of the Last Day (Priority +2): on the last turn it draws 3 onto the display, and you destroy any of them", () => {
+    const { r, g } = start();
+    g.turn = g.lastTurn;
+    const [torch] = take(g, "p1", "torch_of_the_last_day");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: torch.uid, card: torch.card }] });
+    const deck = g.deck.length;
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    expect(g.actionLevel).toBe(2);
+    const drew = g.players.p1.torchDrawn[torch.uid];
+    expect([drew.length, g.deck.length]).toEqual([3, deck - 3]);
+    expect(drew.every((u) => g.players.p1.display.some((c) => c.uid === u))).toBe(true);
+    const other = g.players.p1.display.find((c) => c.uid !== torch.uid && !drew.includes(c.uid))!;
+    expect(() => act(r, g, "p1", { type: "act", key: torch.uid, answer: [other.uid] })).toThrow(/drew/);
+    act(r, g, "p1", { type: "act", key: torch.uid, answer: drew.slice(0, 2) });
+    expect(view(r, g, "p1").results!.players.find((p) => p.id === "p1")!.saleTotal).toBe(50 + 80);
+  });
+  it("Torch of the Last Day does nothing before the last turn", () => {
+    const { r, g } = start();
+    const [torch] = take(g, "p1", "torch_of_the_last_day");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: torch.uid, card: torch.card }] });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    expect(g.phase).toBe("results");
+  });
+  it("Sacred Prayer Beads: the chosen artefact goes back into the deck straight away", () => {
+    const { r, g } = start();
+    const [shinobi, beads, sarco] = take(g, "p1", "shinobi_mask", "sacred_prayer_beads", "mummys_sarcophagus");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: shinobi.uid, card: shinobi.card, attached: [{ uid: beads.uid, card: beads.card }] }] });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    act(r, g, "p1", { type: "act", key: beads.uid, answer: sarco.uid });
+    expect(g.deck.some((c) => c.uid === sarco.uid)).toBe(true);
+    expect(view(r, g, "p1").results!.players.find((p) => p.id === "p1")!.units.find((u) => u.uid === shinobi.uid)!.value).toBe(60 + 250);
   });
   it("a container can't be stored in a container, and an artefact has at most 1 attachment", () => {
     const { r, g } = start();
-    const [chest, box, s1, s2, bust] = take(g, "p1", "golden_chest", "cleopatras_jewelry_box", "prophetic_scroll", "prophetic_scroll", "marble_bust");
+    const [wagon, box, s1, s2, bust] = take(g, "p1", "imperial_war_wagon", "cleopatras_jewelry_box", "prophetic_scroll", "prophetic_scroll", "marble_bust");
     const n = (c: { uid: string; card: string }) => ({ uid: c.uid, card: c.card });
-    act(r, g, "p1", { type: "setSale", sale: [{ ...n(chest), stored: [n(box)] }], facts });
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(wagon), stored: [n(box)] }] });
     expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/container/);
-    act(r, g, "p1", { type: "setSale", sale: [{ ...n(bust), attached: [n(s1), n(s2)] }], facts });
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(bust), attached: [n(s1), n(s2)] }] });
     expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/1 attachment/);
   });
-  it("Eye of Ra: every player picks what they destroy once the sales are unveiled", () => {
+  it("Captain's Trophy Chest can only be sold with 3 Eras inside, Pirate not counted", () => {
+    const { r, g } = start();
+    const [chest, lyre, mask, map, shinobi] = take(g, "p1", "captains_trophy_chest", "lyre_of_apollo", "mummys_mask", "smugglers_secret_map", "shinobi_mask");
+    const n = (c: { uid: string; card: string }) => ({ uid: c.uid, card: c.card });
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(chest), stored: [n(lyre), n(mask), n(map)] }] });
+    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/3 different Eras/);
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(chest), stored: [n(lyre), n(mask), n(shinobi)] }] });
+    act(r, g, "p1", { type: "lock", locked: true });
+  });
+  it("an artefact in an Imperial War Wagon counts as Feudal Japan for an Attachment: Feudal Japan", () => {
+    const { r, g } = start();
+    const [wagon, lyre, beads] = take(g, "p1", "imperial_war_wagon", "lyre_of_apollo", "sacred_prayer_beads");
+    const n = (c: { uid: string; card: string }) => ({ uid: c.uid, card: c.card });
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(lyre), attached: [n(beads)] }] });
+    expect(() => act(r, g, "p1", { type: "lock", locked: true })).toThrow(/can't be attached/);
+    act(r, g, "p1", { type: "setSale", sale: [{ ...n(wagon), stored: [{ ...n(lyre), attached: [n(beads)] }] }] });
+    act(r, g, "p1", { type: "lock", locked: true });
+  });
+  it("Eye of Ra: every player with a sale picks what they destroy in Step 2", () => {
     const { r, g } = start();
     const [eye] = take(g, "p1", "eye_of_ra");
     const [bust, head] = take(g, "p2", "marble_bust", "marble_head");
-    act(r, g, "p1", { type: "setSale", sale: [{ uid: eye.uid, card: eye.card }], facts });
-    act(r, g, "p2", { type: "setSale", sale: [{ uid: bust.uid, card: bust.card }, { uid: head.uid, card: head.card }], facts });
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: eye.uid, card: eye.card }] });
+    act(r, g, "p2", { type: "setSale", sale: [{ uid: bust.uid, card: bust.card }, { uid: head.uid, card: head.card }] });
     for (const s of seats) act(r, g, s, { type: "lock", locked: true });
     const p2 = () => view(r, g, "p2").results!.players.find((p) => p.id === "p2")!;
-    expect(p2().prompts.map((x) => x.uid)).toEqual([`eye:${eye.uid}`]);
-    // nobody's choice is made for them: p2 (and p1, who sells the Eye itself) can't move on before picking
-    expect(() => act(r, g, "p2", { type: "confirm", confirmed: true })).toThrow(/Eye of Ra/);
-    expect(() => act(r, g, "p1", { type: "confirm", confirmed: true })).toThrow(/Eye of Ra/);
-    act(r, g, "p2", { type: "setChoices", choices: { [`eye:${eye.uid}`]: head.uid }, manual: {} });
-    act(r, g, "p2", { type: "confirm", confirmed: true });
-    act(r, g, "p3", { type: "confirm", confirmed: true }); // selling nothing: nothing to pick
+    expect([g.phase, g.actionLevel]).toEqual(["actions", 3]);
+    expect(p2().actions.map((x) => x.key)).toEqual([`eye:${eye.uid}`]);
+    expect(() => act(r, g, "p2", { type: "confirm", confirmed: true })).toThrow(/can't do that now/);
+    act(r, g, "p2", { type: "act", key: `eye:${eye.uid}`, answer: head.uid });
+    act(r, g, "p1", { type: "act", key: `eye:${eye.uid}`, answer: eye.uid });
+    expect(g.phase).toBe("results"); // p3 sells nothing: nothing to pick
     expect(p2().units.map((u) => u.name)).toEqual(["Marble Bust"]);
     expect(p2().gold).toEqual([{ source: "Eye of Ra (Marble Head destroyed)", amount: 100 }]);
+  });
+  it("two Eyes of Ra and one artefact on sale: the second Eye has nothing left to take", () => {
+    const { r, g } = start();
+    const [eye1] = take(g, "p1", "eye_of_ra");
+    const [eye2] = take(g, "p3", "eye_of_ra");
+    const [bust] = take(g, "p2", "marble_bust");
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: eye1.uid, card: eye1.card }] });
+    act(r, g, "p3", { type: "setSale", sale: [{ uid: eye2.uid, card: eye2.card }] });
+    act(r, g, "p2", { type: "setSale", sale: [{ uid: bust.uid, card: bust.card }] });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    act(r, g, "p2", { type: "act", key: `eye:${eye1.uid}`, answer: bust.uid });
+    act(r, g, "p2", { type: "act", key: `eye:${eye2.uid}`, answer: null });
+    expect(g.players.p2.actions[`eye:${eye2.uid}`]).toBe(false);
+    act(r, g, "p1", { type: "act", key: `eye:${eye1.uid}`, answer: eye1.uid });
+    act(r, g, "p1", { type: "act", key: `eye:${eye2.uid}`, answer: null });
+    act(r, g, "p3", { type: "act", key: `eye:${eye1.uid}`, answer: eye2.uid });
+    act(r, g, "p3", { type: "act", key: `eye:${eye2.uid}`, answer: null });
+    expect(g.phase).toBe("results");
+    const p2 = view(r, g, "p2").results!.players.find((p) => p.id === "p2")!;
+    expect(p2.gold.map((x) => x.amount)).toEqual([2 * (r.catalog.get("marble_bust")!.baseValue ?? 0)]);
   });
 });
 
@@ -387,16 +498,37 @@ describe("abilities during trading and next-turn draws", () => {
   };
   const toTrade = () => { const { r, g } = threePlayers(); placeAll(r, g); return { r, g }; };
 
-  it("Sealed Treasure Chest: destroy it, then place the new card", () => {
+  it("Explorer's Golden Compass: after a trade, search the deck for an artefact from the Set of one you received", () => {
     const { r, g } = toTrade();
-    const chest = give(g, "p1", "sealed_treasure_chest", "display");
-    act(r, g, "p1", { type: "ability", uid: chest.uid });
-    expect(g.discard.at(-1)).toEqual(chest);
-    const q = g.players.p1.pending[0];
-    expect(q.kind).toBe("place");
-    expect(() => act(r, g, "p1", { type: "doneTrading", done: true })).toThrow(/answer/);
-    act(r, g, "p1", { type: "resolve", id: q.id, reserve: [] });
-    expect(g.players.p1.pending).toEqual([]);
+    const compass = give(g, "p1", "explorers_golden_compass", "display");
+    expect(() => act(r, g, "p1", { type: "ability", uid: compass.uid, target: "lyre_of_apollo" })).toThrow(/right after a trade/);
+    const lyre = give(g, "p2", "lyre_of_apollo", "display");
+    act(r, g, "p1", { type: "offer", to: "p2", give: { display: [], reserve: [], gold: 10 }, ask: { display: [lyre.uid], gold: 0 } });
+    act(r, g, "p2", { type: "acceptOffer", id: g.offers.at(-1)!.id });
+    expect(() => act(r, g, "p1", { type: "ability", uid: compass.uid, target: "mummys_mask" })).toThrow(/received in that trade/);
+    act(r, g, "p1", { type: "ability", uid: compass.uid, target: "lyre_of_apollo" });
+    expect(g.discard.at(-1)).toEqual(compass);
+    const q = g.players.p1.pending[0] as Extract<GameState["players"][string]["pending"][number], { kind: "search" }>;
+    expect(q.kind).toBe("search");
+    expect(q.options.every((id) => cards.find((c) => c.id === id)!.set === "The Arts")).toBe(true);
+    act(r, g, "p1", { type: "resolve", id: q.id, card: q.options[0] });
+    const place = g.players.p1.pending[0];
+    expect(place.kind).toBe("place");
+    act(r, g, "p1", { type: "resolve", id: place.id, reserve: [] });
+    expect(g.players.p1.display.at(-1)!.card).toBe(q.options[0]);
+  });
+  it("Golden Buddha: worth 0 when sold the turn you drew it, but not when you got it in a trade", () => {
+    const { r, g } = toTrade();
+    const drawn = give(g, "p1", "golden_buddha", "display");
+    g.players.p1.history[drawn.uid] = { obtainedTurn: g.turn, byTrade: false, drawnTurn: g.turn };
+    const traded = give(g, "p2", "golden_buddha", "display");
+    g.players.p2.history[traded.uid] = { obtainedTurn: g.turn, byTrade: true };
+    doneAll(r, g);
+    act(r, g, "p1", { type: "setSale", sale: [{ uid: drawn.uid, card: drawn.card }] });
+    act(r, g, "p2", { type: "setSale", sale: [{ uid: traded.uid, card: traded.card }] });
+    for (const s of seats) act(r, g, s, { type: "lock", locked: true });
+    const res = view(r, g, "p1").results!.players;
+    expect([res[0].saleTotal, res[1].saleTotal]).toEqual([0, 250]);
   });
 
   it("Omen Stone keeps one of three on display and destroys the other two", () => {
@@ -600,10 +732,11 @@ describe("game data export", () => {
       doneAll(r, g);
       for (const s of seats) {
         const p = g.players[s];
-        const c = p.display.find((x) => x.card !== "convincing_forgery");
+        const c = p.display.find((x) => x.card !== "captains_trophy_chest");
         if (c) act(r, g, s, { type: "setSale", sale: [{ uid: c.uid, card: c.card }] });
         act(r, g, s, { type: "lock", locked: true });
       }
+      actAll(r, g);
       for (const s of seats) act(r, g, s, { type: "confirm", confirmed: true });
     }
     expect(g.phase).toBe("finished");
